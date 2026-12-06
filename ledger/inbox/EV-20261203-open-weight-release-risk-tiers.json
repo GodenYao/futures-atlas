@@ -11,9 +11,11 @@
   ],
   "published": "2026-12-03",
   "title": "DeepSeek AI Systemic Risk Management Policy Summary",
-  "summary": "A leading open-weight developer published a systemic-risk policy that sorts each model into three tiers per risk domain (cyber-offense, chemical/biological, harmful manipulation, loss of control). Models at or above the frontier reference set (L3) may not be released as open weights unless a red-line analysis ends with an internally documented margin of safety; L2 releases need committee approval.",
+  "summary": "A leading open-weight developer published a systemic-risk policy that sorts each model into three tiers per risk domain (cyber-offense, chemical/biological, harmful manipulation, loss of control). Models at or above the frontier reference set (L3) may not be released as open weights unless a red-line analysis ends with an internally documented margin of safety; open-weight release of a model at L2 or above needs approval by an internal ethics committee.",
   "detail": "DeepSeek, 'AI Systemic Risk Management Policy Summary', December 2026, Section II.2 (tier table L1-L3, red-line analysis) and Section VII (AI Technology Ethics Committee, at least 7 members). The policy states the developer remains committed to open-weight release under the MIT licence. Date per MLQ.ai coverage (published Thursday 2026-12-03).",
-  "roads": ["R5"],
+  "roads": [
+    "R5"
+  ],
   "direction": "lowers",
   "reasoning": "A leading open-weight developer making frontier-tier weight release conditional on an internal safety margin narrows one path by which frontier capability spreads openly, which bears against broad diffusion (R5).",
   "counterpoint": "The policy reaffirms open release, sets no numerical thresholds, and leaves the safety-margin judgment internal, so it may restrict few or no actual releases; no indicator measures developer-side release policies.",
