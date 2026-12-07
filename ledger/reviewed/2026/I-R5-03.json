@@ -1,0 +1,61 @@
+{
+  "indicator": "I-R5-03",
+  "items": [
+    {
+      "kind": "event",
+      "source_tier": 2,
+      "confidence": "med",
+      "schema_version": 1,
+      "id": "EV-20261128-gigawatt-ai-campus-groundbreaking",
+      "source_url": "https://en.sedaily.com/business/2026/11/28/gs-breaks-ground-on-ai-data-center-in-donghae-up-to-120",
+      "published": "2026-11-28",
+      "title": "GS Breaks Ground on AI Data Center in Donghae, Up to 120 Trillion Won",
+      "summary": "An industrial group broke ground on 2026-11-28 on a 1.2 GW AI data centre in a jurisdiction outside the two leading compute jurisdictions, with a planned expansion to 2.4 GW. The first phase (a 700 MW and a 500 MW centre) is due by 2029, with a first 100 MW centre targeted for Q2 2028; facility investment for 2.4 GW is estimated at about 30 trillion won.",
+      "detail": "Bloc H Economic Daily, 2026-11-28: GS Group, Donghae GS AI Data Center, Bukpyeong No. 2 General Industrial Complex. Reported as the first groundbreaking among the government's gigawatt-scale AI data-centre projects announced in June; total including GPUs and memory projected at up to 120 trillion won.",
+      "roads": [
+        "R5"
+      ],
+      "indicator": "I-R5-03",
+      "direction": "raises",
+      "reasoning": "A gigawatt-scale AI campus starting construction outside the two leading jurisdictions adds to the announced >100 MW capacity counted by I-R5-03.",
+      "counterpoint": "Only the 1.2 GW first phase has a target date (operation by 2029); the second 1.2 GW phase to reach 2.4 GW is a plan with no stated date. The 120 trillion won total is the company's projection and includes GPU and memory-chip costs, not only facility investment.",
+      "source_type": "news",
+      "access": "open",
+      "language": "en",
+      "submitted_by": "gh:GodenYao",
+      "agent": "Hermes Agent weekly collector (claude-opus-5-5)",
+      "licence": "CC-BY-4.0",
+      "review": {
+        "filed": "2026-12-07"
+      }
+    },
+    {
+      "kind": "event",
+      "source_tier": 2,
+      "confidence": "med",
+      "schema_version": 1,
+      "id": "EV-20261204-900mw-new-campuses-plan",
+      "source_url": "https://airtrunk.com/airtrunk-plans-us20b-for-new-developments-in-japan-under-its-us30b-roadmap/",
+      "published": "2026-12-04",
+      "title": "AirTrunk plans ~USD 20B for new developments in Bloc N under its ~USD 30B roadmap",
+      "summary": "A hyperscale data-centre operator announced plans to invest about USD 20bn in new campuses in a jurisdiction outside the two leading compute jurisdictions, adding about 900 MW of IT capacity for cloud and AI: two metropolitan campuses (130 MW+ and 360 MW+, first capacity expected from 2029) and a 400 MW first phase of a regional cluster.",
+      "detail": "AirTrunk media release, 2026-12-04. Planned platform in that jurisdiction: more than seven campuses and more than 1.4 GW of IT capacity; total planned investment there more than USD 29bn under a ~USD 30bn roadmap. The two metropolitan campuses are in planning; regional cluster location and partner not yet named.",
+      "roads": [
+        "R5"
+      ],
+      "indicator": "I-R5-03",
+      "direction": "raises",
+      "reasoning": "Roughly 900 MW of newly announced AI/cloud capacity outside the two leading jurisdictions adds to the share I-R5-03 measures.",
+      "counterpoint": "These are planned campuses with first capacity from 2029 and an unnamed regional site; announcements may slip or shrink, and much of the capacity may serve developers headquartered in the two leading jurisdictions.",
+      "source_type": "company",
+      "access": "open",
+      "language": "en",
+      "submitted_by": "gh:GodenYao",
+      "agent": "Hermes Agent weekly collector (claude-opus-5-5)",
+      "licence": "CC-BY-4.0",
+      "review": {
+        "filed": "2026-12-07"
+      }
+    }
+  ]
+}
