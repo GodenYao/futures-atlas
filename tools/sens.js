@@ -1,11 +1,41 @@
 'use strict';
-// One-at-a-time sensitivity of the W46 result. Usage: [OVR='{"srcDedup":false}'] node sens.js <repoDir> > sens.json   (reads only)
+// One-at-a-time sensitivity of one week's published result (read-only; prints JSON on stdout).
+//   node tools/sens.js [repoDir] [--week YYYY-Www] [--today YYYY-MM-DD]  > sens.json
+//   OVR='{"srcDedup":false}'   override engine parameters (JSON merged into defaultParams)
+// Week (no hard-coded year/week), first match wins:
+//   1. --week YYYY-Www or env FA_SENS_WEEK
+//   2. the last week in the map data (`var BFRP=` in <repoDir>/index.html), i.e. the week the weekly build just published
+//   3. the last complete ISO week before today (--today / FA_TODAY / system date, UTC) - same rule as engine/recompute
+// As-of = the Monday 00:00 UTC freeze after that week (same as engine/recompute).
+// Monte Carlo leader frequency uses a FIXED seed (46, env FA_SENS_SEED) so week-to-week changes are not seed noise;
+// the 80 % site ranges use E.mcWeek with seed = ISO week number, exactly as engine/recompute does for the live map.
+// docs/sensitivity.md is rendered from this JSON by tools/sens_md.js.
+const fs = require('fs');
 const path = require('path');
-const repo = path.resolve(process.argv[2]);
+const argv = process.argv.slice(2);
+const opt = k => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : undefined; };
+const repo = path.resolve(argv[0] && !argv[0].startsWith('--') ? argv[0] : '.');
 const E = require(path.join(repo, 'engine', 'lib.js'));
 { const dp = E.defaultParams; const ov = JSON.parse(process.env.OVR || '{}'); E.defaultParams = () => Object.assign(dp(), ov); }
 const ledger0 = E.loadLedger(repo);
-const asOf = E.dstr(E.isoWeekMonday(2026, 1) + 7 * 46);
+function resolveWeek() {
+  const ov = opt('--week') || process.env.FA_SENS_WEEK;
+  if (ov) return { week: ov, source: 'override' };
+  const ip = path.join(repo, 'index.html');
+  if (fs.existsSync(ip)) {
+    const m = /var BFRP=(.*);\n/.exec(fs.readFileSync(ip, 'utf8'));
+    if (m) { const w = JSON.parse(m[1]).weeks; if (w && w.length) return { week: w[w.length - 1], source: 'index.html map data' }; }
+  }
+  const t = E.dnum(opt('--today') || process.env.FA_TODAY || new Date().toISOString().slice(0, 10));
+  const [y, w] = E.isoWeekOf(t - ((new Date(t * 864e5).getUTCDay() + 6) % 7) - 7);
+  return { week: `${y}-W${String(w).padStart(2, '0')}`, source: 'last complete ISO week before today' };
+}
+const WK = resolveWeek();
+const wm = /^(\d{4})-W(\d\d)$/.exec(WK.week); if (!wm) { console.error('sens.js: bad week ' + WK.week + ' (want YYYY-Www)'); process.exit(2); }
+const WEEK_Y = +wm[1], WEEK_N = +wm[2];
+const asOf = E.dstr(E.isoWeekMonday(WEEK_Y, WEEK_N) + 7);
+const MC_SEED = +(process.env.FA_SENS_SEED || 46);
+console.error(`sens.js: week ${WK.week} (${WK.source}), as of ${asOf}, MC seed ${MC_SEED}`);
 const ROADS = E.ROADS, LK = Object.keys(E.LENSES);
 const pp = x => Math.round(x * 1000) / 10;
 function deepSet(o, k, v) { const ks = k.split('.'); let t = o; for (let i = 0; i < ks.length - 1; i++) t = t[ks[i]]; t[ks[ks.length - 1]] = v; }
@@ -20,6 +50,15 @@ function run(P, ledger) {
   return o;
 }
 const base = run(E.defaultParams());
+// extras for the page (computed before any parameter is moved): full Pooled site shares, the road that feeds each site most, 80 % ranges as on the map
+const extra = (() => {
+  const P = E.defaultParams(); const C = E.centralWeek(ledger0, asOf, P); const sp = E.centralSplits();
+  const sites = Object.fromEntries(Object.entries(C.pooled.sites).sort((a, b) => b[1] - a[1]).map(([s, v]) => [s, pp(v)]));
+  const feed = {}; for (const s of E.SITES) { let best = null, bv = -1; for (const T of ROADS) { const v = C.pooled.w[T] * ((sp[T] || {})[s] || 0); if (v > bv) { bv = v; best = T; } } feed[s] = best; }
+  const M = E.mcWeek(ledger0, asOf, P, WEEK_N);
+  const range = Object.fromEntries(E.SITES.map(s => [s, [pp(M.pooled.sites[s][0]), pp(M.pooled.sites[s][1])]]));
+  return { sites, feed, range };
+})();
 const rows = [];
 function rec(group, name, central, lo, hi, rLo, rHi, why) {
   const flip = r => r.leader !== base.leader;
@@ -95,7 +134,7 @@ const be = [
   scan('eventDeltaByKind.incident', .40, noop, .05, 1.0, .01, v => { const P = E.defaultParams(); P.eventDeltaByKind.incident = v; return P; }),
 ];
 // ---- Monte Carlo leader frequency (same draw design as mcWeek: k, rhoF, splits, prior noise per lens) ----
-const P = E.defaultParams(); const pv = E.buildProviders(ledger0, asOf, P); const rng = E.mulberry32(46); const cnt = {}; const D = 4000;
+const P = E.defaultParams(); const pv = E.buildProviders(ledger0, asOf, P); const rng = E.mulberry32(MC_SEED); const cnt = {}; const D = 4000;
 for (let d = 0; d < D; d++) {
   const k = P.mc.strength[0] + (P.mc.strength[1] - P.mc.strength[0]) * rng(); const rhoF = P.mc.rhoF[0] + (P.mc.rhoF[1] - P.mc.rhoF[0]) * rng();
   const sp = E.drawSplits(rng); const ps = {}; for (const s of E.SITES) ps[s] = 0;
@@ -103,4 +142,6 @@ for (let d = 0; d < D; d++) {
   const top = Object.entries(ps).sort((a, b) => b[1] - a[1])[0][0]; cnt[top] = (cnt[top] || 0) + 1;
 }
 const mcLeader = Object.fromEntries(Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, Math.round(v / D * 1000) / 10]));
-console.log(JSON.stringify({ base, rows, break_even: be, mc_leader_freq_pct: mcLeader }, null, 1));
+const meta = { week: WK.week, week_source: WK.source, as_of: asOf, method_version: E.METHOD_VERSION, phases: ledger0.phases.slice(), history_from: ledger0.historyFrom || {},
+  overrides: JSON.parse(process.env.OVR || '{}'), road_floor_pct: pp(P.roadFloor), mc_draws: D, mc_seed: MC_SEED, range_seed: WEEK_N, range_draws: P.mc.draws };
+console.log(JSON.stringify({ meta, base, rows, break_even: be, mc_leader_freq_pct: mcLeader, base_sites: extra.sites, base_feed: extra.feed, site_range_p10_p90: extra.range }, null, 1));
