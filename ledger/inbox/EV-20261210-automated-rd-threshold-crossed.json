@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "EV-20261210-automated-rd-threshold-crossed",
+  "source_url": "https://www.anthropic.com/dec-2026-aird-risk-update",
+  "sources": [
+    {
+      "url": "https://www.anthropic.com/news/risk-report-updates",
+      "title": "Updating the alignment and AI R&D risk assessments from our August Risk Report",
+      "published": "2026-12-10"
+    },
+    {
+      "url": "https://themidasproject.com/watchtower/anthropic-12102026",
+      "title": "Anthropic, Moderate Addition on Dec 10, 2026 | Watchtower | The Midas Project",
+      "published": "2026-12-10"
+    }
+  ],
+  "published": "2026-12-10",
+  "title": "AI R&D Risk Update: December 2026",
+  "summary": "A top-5 developer's risk update of 2026-12-10 states that an unreleased internal model (\"Model 7\") crosses its scaling policy's \"Automated R&D in key domains\" threshold on observed progress, with a central estimate of a 2.17x increase in its capability-index slope (95% CI 1.74x-2.67x). It raises its risk rating for automated AI R&D from \"low\" to \"uncertain\" and says its models cannot fully automate AI R&D.",
+  "detail": "Anthropic, AI R&D Risk Update: December 2026 (PDF linked from the source URL), sections 1-2; threshold text quoted from Responsible Scaling Policy v3.4, met via scenario (2) 'dramatic acceleration', not scenario (1) full substitution of research staff. The developer had earlier declared the threshold met on expectations (2026-11-10 prospectus amendment); this update says the model crosses it without reliance on future expectations. Alternative methodology gives 1.78x.",
+  "roads": ["R4"],
+  "indicator": "I-R4-02",
+  "direction": "raises",
+  "reasoning": "The developer reports, on observed evidence, a model at its highest published AI-R&D threshold, which is the condition I-R4-02 counts and bears on the race road R4.",
+  "counterpoint": "The threshold was met via the acceleration route, not full substitution of research staff; the confidence interval and an alternative method (1.78x) reach below 2x, and most supporting evidence is redacted.",
+  "source_type": "company",
+  "access": "open",
+  "language": "en",
+  "submitted_by": "gh:GodenYao",
+  "agent": "Hermes Agent weekly collector (claude-opus-5-5)",
+  "licence": "CC-BY-4.0"
+}
