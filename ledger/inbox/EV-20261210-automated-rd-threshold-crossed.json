@@ -22,7 +22,7 @@
   "indicator": "I-R4-02",
   "direction": "raises",
   "reasoning": "The developer reports, on observed evidence, a model at its highest published AI-R&D threshold, which is the condition I-R4-02 counts and bears on the race road R4.",
-  "counterpoint": "The threshold was met via the acceleration route, not full substitution of research staff; the confidence interval and an alternative method (1.78x) reach below 2x, and most supporting evidence is redacted.",
+  "counterpoint": "Met via the acceleration route, not full substitution of staff; the CI reaches below 2x, and 15 early computer-use scores were excluded after seeing their effect (including them gives 1.78x). Most evidence is redacted; the developer calls it a complex judgment call.",
   "source_type": "company",
   "access": "open",
   "language": "en",
