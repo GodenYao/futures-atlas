@@ -5,8 +5,10 @@
   "published": "2026-12-15",
   "title": "Implementation of Certain Controls on Critical Quantum and Semiconductor Technologies",
   "summary": "An export-control agency of a top-3 compute jurisdiction published an interim final rule, effective 2026-12-15, imposing a worldwide licence requirement on software and technology to develop and produce chips with backside power delivery (BSPD), plus three quantum-related items. It adds four new control numbers, revises four, and takes comments until 2027-02-16.",
-  "detail": "US Bureau of Industry and Security, interim final rule, 91 FR 82664 (FR Doc. 2026-25447), RIN 0694-AK17; new ECCNs 3D007 (BSPD ECAD software) and 3E005 (BSPD technology); new Regional Stability reason for control, case-by-case review.",
-  "roads": ["R1"],
+  "detail": "Bloc A Bureau of Industry and Security, interim final rule, 91 FR 82664 (FR Doc. 2026-25447), RIN 0694-AK17; new ECCNs 3D007 (BSPD ECAD software) and 3E005 (BSPD technology); new Regional Stability reason for control, case-by-case review.",
+  "roads": [
+    "R1"
+  ],
   "indicator": "I-R1-03",
   "direction": "raises",
   "reasoning": "A new published control on chip design software and production technology in a top-3 compute jurisdiction is the kind of chip-tool control I-R1-03 counts, which bears on the rival-blocs road R1.",
