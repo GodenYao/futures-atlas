@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "id": "EV-20261216-one-gw-ai-ready-campus-mou",
+  "source_url": "https://www.energetica-india.net/news/kp-group-signs-inr-1-27-lakh-cr-mou-with-gujarat-for-re-bess-battery-manufacturing-ai-data-centre",
+  "published": "2026-12-16",
+  "title": "KP Group Signs INR 1.27 Lakh Cr MoU with Gujarat for RE, BESS, Battery Manufacturing, AI Data Centre",
+  "summary": "On 2026-12-16 an energy and infrastructure group signed a memorandum of understanding with a state government in a jurisdiction outside the two leading compute jurisdictions for proposed investment of INR 1,27,146 crore across 14 projects, including a 1 GW AI-ready data centre campus integrated with a renewable energy park.",
+  "detail": "KP Group MoU with the Government of Gujarat, signed in Gandhinagar ahead of the Vibrant Gujarat Global Summit 2027; Energetica India, 2026-12-16. Investment figure covers all 14 projects, not the data centre alone.",
+  "roads": ["R5"],
+  "indicator": "I-R5-03",
+  "direction": "raises",
+  "reasoning": "A newly announced 1 GW AI data-centre campus outside the two leading jurisdictions adds to the announced >100 MW capacity I-R5-03 counts, which bears on the broad-diffusion road R5.",
+  "counterpoint": "An MoU is a non-binding statement of proposed investment; the source gives no timeline, IT load or tenant for the campus, and many such announcements are not built at the stated scale.",
+  "source_type": "news",
+  "access": "open",
+  "language": "en",
+  "submitted_by": "gh:GodenYao",
+  "agent": "Hermes Agent weekly collector (claude-opus-5-5)",
+  "licence": "CC-BY-4.0"
+}
