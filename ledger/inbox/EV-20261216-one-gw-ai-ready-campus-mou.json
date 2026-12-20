@@ -5,8 +5,10 @@
   "published": "2026-12-16",
   "title": "KP Group Signs INR 1.27 Lakh Cr MoU with Gujarat for RE, BESS, Battery Manufacturing, AI Data Centre",
   "summary": "On 2026-12-16 an energy and infrastructure group signed a memorandum of understanding with a state government in a jurisdiction outside the two leading compute jurisdictions for proposed investment of INR 1,27,146 crore across 14 projects, including a 1 GW AI-ready data centre campus integrated with a renewable energy park.",
-  "detail": "KP Group MoU with the Government of Gujarat, signed in Gandhinagar ahead of the Vibrant Gujarat Global Summit 2027; Energetica India, 2026-12-16. Investment figure covers all 14 projects, not the data centre alone.",
-  "roads": ["R5"],
+  "detail": "KP Group MoU with the Government of Gujarat, signed in Gandhinagar ahead of the Vibrant Gujarat Global Summit 2027; Energetica Bloc O, 2026-12-16. Investment figure covers all 14 projects, not the data centre alone.",
+  "roads": [
+    "R5"
+  ],
   "indicator": "I-R5-03",
   "direction": "raises",
   "reasoning": "A newly announced 1 GW AI data-centre campus outside the two leading jurisdictions adds to the announced >100 MW capacity I-R5-03 counts, which bears on the broad-diffusion road R5.",
