@@ -138,6 +138,41 @@ return Z.city(site,ctx,'libertarian',E=>{
    E.box(W.LT,px,top+COPE_H,pz,.22,.06,.22,ry,q<2?SEAM:AMB);E.glow(px,top+.25,pz,.6,q<2?'#8FB0C8':'#D9A066',.5,[.2,6,s,0]);shadow(px,pz,PIER_W,PIER_W,ry,T.h*PYL_K,.5);
    for(const s2 of[-1,1])st.push([g[0]+nx*1.05*s2+ux*2.1*s,g[1]+nz*1.05*s2+uz*2.1*s,ry]);}   // trading stalls on both sides of each gate
   E.add(W.WL,BOX,g[0],lt-.2,g[1],GATE_W+.1,.1,.3,0,ry,0,COPE,1);   // lintel beam (NEAR)
+  // Two street fronts on one crossing. Sample the actual wall normal so mirrored
+  // plans keep the timber gable, steel gantry and curved arcade on their own side.
+  const span=(GATE_W+PIER_W)/2;
+  for(const side of [-1,1]){
+   const zone=zoneOf(g[0]+side*nx*.9,g[1]+side*nz*.9);
+   const x=g[0]+side*nx*.24,z=g[1]+side*nz*.24;
+   const human=zone==='H',machine=zone==='M';
+   const frame=human?cv('#AC7852'):machine?cv('#576979'):cv('#CEC3AB');
+   const light=human?AMB:machine?SEAM:MKL;
+   const point=(u,h)=>[x+ux*u,lt+h,z+uz*u];
+   const bar=(a,b,width,mat,col)=>Z.beam(E,mat,...a,...b,width,col);
+   const rise=t=>human ? .84*(1-Math.abs(t)):machine ? .65:.72*(1-t*t);
+   const count=human?2:machine?1:near?10:4;
+   for(const sign of [-1,1]){
+    const u=sign*span;
+    bar(point(u,-.22),point(u,.18+rise(sign)),.14,W.ME,frame);
+   }
+   let last=point(-span,.18+rise(-1));
+   for(let j=1;j<=count;j++){
+    const t=2*j/count-1,next=point(t*span,.18+rise(t));
+    bar(last,next,.15,W.ME,frame);
+    if(near)bar([last[0],last[1]-.09,last[2]],[next[0],next[1]-.09,next[2]],.045,W.LT,light);
+    last=next;
+   }
+   bar(point(-span,.13),point(span,.13),.08,W.LT,light);
+   if(near){
+    // A king post, suspended scanner or fanlight above the open lane.
+    if(human)bar(point(0,.13),point(0,.96),.07,W.ME,frame);
+    else if(machine){
+     for(const u of [-.32,.32])bar(point(u,.56),point(u,.83),.05,W.ME,frame);
+     E.box(W.ME,x,lt+.46,z,.86,.14,.23,ry,frame);
+     E.box(W.LT,x,lt+.43,z,.66,.04,.15,ry,light);
+    }else for(const t of [-.6,0,.6])bar(point(0,.13),point(t*span,.18+rise(t)),.045,W.ME,frame);
+   }
+  }
   // runs: piers at every joint, at both ends, and on both sides of a gap blocked by free()
   for(const[a,b]of[[R0,RG-GH],[RG+GH,lim]]){if(b-a<.15)continue;const br=[a,...cuts.filter(c=>c>a+.3&&c<b-.3),b];let prev=false;
    for(let i=0;i+1<br.length;i++){const n=Math.max(1,Math.ceil((br[i+1]-br[i])/.9));
