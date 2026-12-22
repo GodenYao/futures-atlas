@@ -1449,7 +1449,24 @@ function zooG1Z(site,ctx){const Z=root.FA.G1Z,k=root.FA.G1KIT,THREE=ctx.THREE||r
   if(NR)for(let s=0;s<3;s++){const t=(s+.5)/3-.5,p=[mx_+Math.cos(an)*t*Lx+ix*.45,mz+Math.sin(an)*t*Lx+iz*.45];E.glow(p[0],gy+GH+1.05,p[1],.26,IND,.32,null);}   // cool downlights under the canopy
   if(q%3===1){const b0=[mx_-ix*.3,mz-iz*.3],bt=[mx_+ix*3.2,mz+iz*3.2],by=gy+GH+1.5;   // sensor boom leaning over the domes
    Z.beam(E,M.ME,b0[0],by,b0[1],bt[0],by+2.4,bt[1],.12,cv('#555C66'));Z.beam(E,M.ME,b0[0],gy+GH+.3,b0[1],(b0[0]+bt[0])/2,by+1.2,(b0[1]+bt[1])/2,.07,cv('#4E555E'),1);
-   E.add(M.ME,E.G.ico(1),bt[0],by+2.4,bt[1],.2,.16,.2,0,0,0,cv('#2C3038'));E.glow(bt[0]+ix*.12,by+2.32,bt[1]+iz*.12,.34,'#7E98AA',.5,[.3,6.5,q,0]);}}
+   // Inward-facing optical heads. The existing boom terminates inside the housing.
+   const yaw=Math.atan2(ix,iz),y=by+2.4;
+   const optic=(mat,d,h,w,height,depth,color)=>E.box(mat,bt[0]+ix*d,y+h,bt[1]+iz*d,w,height,depth,yaw,color);
+   optic(M.ME,0,-.31,1.12,.62,.72,cv('#697684'));
+   optic(M.B,.37,-.24,.96,.48,.08,cv('#101820'));
+   optic(M.LT,.42,-.095,.69,.19,.04,[.42,.82,1]);
+   optic(M.ME,.08,.31,1.26,.09,1.02,deck);
+   if(NR){
+    // Pivots, cooling fins and a split pupil share existing batches.
+    for(const side of [-1,1]){
+     const x=bt[0]+side*iz*.57,z=bt[1]-side*ix*.57;
+     E.add(M.ME,E.G.ico(1),x,y,z,.16,.23,.23,0,yaw,0,dark);
+     Z.beam(E,M.ME,x,y,z,b0[0],by,b0[1],.07,deck);
+    }
+    for(let j=-2;j<=2;j++)E.box(M.ME,bt[0]+iz*j*.21,y+.4,bt[1]-ix*j*.21,.07,.08,.65,yaw,dark);
+    optic(M.B,.45,-.1,.09,.2,.035,dark);
+   }
+   E.glow(bt[0]+ix*.48,y,bt[1]+iz*.48,.52,'#92D6F4',.5,[.3,6.5,q,0]);}}
  if(gate){const g=gate,ux_=-g.iz,uz_=g.ix;for(const s of[-1,1])E.box(M.ST,g.x+ux_*1.0*s,g.gy,g.z+uz_*1.0*s,.5,2.9,.9,g.ry,dark);   // closed airlock where the road ends
   E.box(M.B,g.x,g.gy+2.4,g.z,2.5,.5,1.0,g.ry,dark);E.box(M.ME,g.x,g.gy,g.z,1.5,2.4,.18,g.ry,cv('#454B54'));E.box(M.LT,g.x-g.ix*.1,g.gy+2.1,g.z-g.iz*.1,1.4,.04,.02,g.ry,SLIT);
   E.glow(g.x-g.ix*.2,g.gy+2.65,g.z-g.iz*.2,.36,IND,.45,[.5,4.4,0,1]);E.anchors.airlock={x:g.x,y:g.gy+1,z:g.z};}
