@@ -42,8 +42,8 @@ const PRESETS={
   streetW:.44,jitter:0,green:.6,props:1,cars:0,moving:0,lamps:1,lampStep:4.4,trees:70,out:0,fray:.6,fields:9,farms:0,pz:[3,2],under:0,midWin:.55,midWinK:2,special:SP('commons amphitheatre workshop library')},   // r10 B: lit .65/em 1.8/lamps 3.2/midWin .7 -> orange light ring at world zoom
  zookeeper:{layout:'cluster',lit:.6,em:1.7,alb:.94,walls:SP('concrete1 brick1 timberL'),roofs:SP('roof1 roof0'),roof:'pitched',storeys:[2,2],density:1,blockMin:3,
   streetW:.42,jitter:.2,green:.3,props:1,cars:0,moving:0,lamps:1,lampStep:4.0,trees:0,out:0,fray:0,fields:0,farms:0,pz:[3,2],special:SP('enclosure gardens playground tree machines')},   // G1 S2 r5: + machines; r10 B: lit .9/em 2.2/alb 1.06/lamps 2.8 = brightest ring at world zoom (+20 L)
- descendants:{layout:'old',lit:.3,em:1.6,walls:SP('stone brick0 brick1'),roofs:SP('roof1 roof0'),roof:'pitched',storeys:[3,5],density:.84,blockMin:2.4,
-  streetW:.48,jitter:.5,green:.1,props:.7,cars:0,moving:0,lamps:1,lampStep:4.6,trees:14,out:.3,fray:1,fields:6,farms:3,pz:[4,3],under:0,special:SP('plaza seam emptying machcity')}   // G1 S2 r5: + machcity (new machine city growing out of the seam), no underlay disc; r10 B: lampStep 3.4 -> 4.6 (world vision: concentric lit rings)
+ descendants:{layout:'old',lit:.58,em:1.6,walls:SP('stone brick0 brick1'),roofs:SP('roof1 roof0'),roof:'pitched',storeys:[3,5],density:.84,blockMin:2.4,
+  streetW:.48,jitter:.5,green:.1,props:.7,cars:0,moving:0,lamps:1,lampStep:4.6,trees:14,out:.06,fray:1,fields:6,farms:3,pz:[4,3],under:0,special:SP('plaza seam emptying machcity')}   // G1 S2 r5: + machcity (new machine city growing out of the seam), no underlay disc; r10 B: lampStep 3.4 -> 4.6 (world vision: concentric lit rings)
 };
 const ALIAS={'1984':'o1984','normal':'normaltech','normal-tech':'normaltech','protectorgod':'protector','egalitarianutopia':'egalitarian','zoo':'zookeeper'};
 
@@ -100,13 +100,44 @@ const WIN_FS_BODY=[
 ' diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.058,.072),m*kk*.92);roughnessFactor=mix(roughnessFactor,.2,m*kk);',
 ' diffuseColor.rgb*=1.+.18*frm*kk;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.16,.15),bar*kk*.9);em*=1.-.88*bar*kk;',
 ' totalEmissiveRadiance+=warm*em*uGain;}'].join('\n');
+const descFinish=`
+float dHash(vec2 v){vec3 p=fract(v.xyx*vec3(.1031,.103,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
+vec3 descSurface(vec3 c,vec3 p,vec3 n,float t,float outShare){
+ vec2 uv=abs(n.y)>.86?p.xz:vec2(abs(n.x)>.6?p.z:p.x,p.y);
+ float grain=dHash(floor(uv*39.))-.5;
+ bool ceramic=c.b>c.r*1.14;
+ bool roof=abs(n.y)>.25&&abs(n.y)<.94;
+ vec2 grid=uv*(ceramic?vec2(2.6,4.8):roof?vec2(6.,8.):vec2(4.6,10.));
+ if(!ceramic)grid.x+=mod(floor(grid.y),2.)*.5;
+ vec2 edge=abs(fract(grid)-.5);
+ vec2 aa=clamp(fwidth(grid),.01,.5);
+ vec2 seam=smoothstep(vec2(.435)-aa*.45,vec2(.49)+aa*.45,edge);
+ float fade=1.-smoothstep(.38,1.1,max(fwidth(grid).x,fwidth(grid).y));
+ float line=max(seam.x,seam.y)*fade;
+ c*=1.+(.32*(dHash(floor(grid))-.5)+grain*.19)*fade;
+ c=mix(c,ceramic?vec3(.018,.037,.047):roof?vec3(.047,.016,.012):vec3(.48,.35,.24),line*(ceramic?.6:roof?.64:.31));
+ if(ceramic){
+  float pulse=pow(max(0.,cos(p.y*2.6-t*2.5-length(p.xz)*1.24)),7.);
+  c+=vec3(.04,.52,.63)*pulse*line*(.36+outShare);
+ }
+ return c;
+}`;
 function facadeMat(T,U){const THREE=T.THREE,m=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.86,metalness:0});
  m.onBeforeCompile=sh=>{sh.uniforms.uT=U.uT;sh.uniforms.uOut=U.uOut;sh.uniforms.uLit=U.uLit;sh.uniforms.uGain=U.uGain;sh.uniforms.uWarm=U.uWarm;sh.uniforms.uPz=U.uPz;
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 aWin;varying vec4 vWin;')
    .replace('#include <begin_vertex>','#include <begin_vertex>\nvWin=aWin;');
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\n'+WIN_FS_HEAD)
    .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n'+WIN_FS_BODY+'\n');};
- m.customProgramCacheKey=()=>'ptFacade4';m.name='pt_facade';return m;}
+ if(T.id==='descendants'){
+  const prev=m.onBeforeCompile;
+  m.onBeforeCompile=sh=>{
+   prev(sh);
+   const v='varying vec3 dPos,dFace;\n';
+   sh.vertexShader=v+sh.vertexShader.replace('vWin=aWin;','vWin=aWin;dPos=position;dFace=normal;');
+   sh.fragmentShader=v+descFinish+'\n'+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb=descSurface(diffuseColor.rgb,dPos,dFace,uT,uOut);');
+  };
+ }
+ m.customProgramCacheKey=()=>T.id==='descendants'?'ptDescDial1':'ptFacade4';m.name='pt_facade';return m;}
 function domeMat(T,U){const THREE=T.THREE,c=hex('#9AB0CC');   // B2 r5: sky-blue tone (was pale #BFD6E6), blends into the blue-hour sky
  // B2 r5 (vision r4: the dome was the loudest element; Tegmark: the protector hides so well many doubt it exists): no bright
  // rim - alpha ~.006 face-on, max ~.11 at grazing, faded out near the ground (no footing line) and toward the apex (no cap glint)
@@ -426,7 +457,7 @@ function* layOld(T,L){const R=T.R,P=T.P,sw=P.streetW,rp=R*.19,aS=T.rnd()*TAU,all
  const seam=addSlot(L,'seam',{x:Math.cos(aS)*(R-1.7),z:Math.sin(aS)*(R-1.7),r:1.45,a:aS});
  // B2 r5 (vision r4: spires read as detached antennas, ribs cut into terraces): the machine edge is reserved BEFORE any lot -
  // 5 spire plinths along the seam edge + the conduit runs between them are keep-outs, seamSpires() builds exactly here
- L.spires=[];{const ox=Math.cos(aS),oz=Math.sin(aS);for(const q of[[.55,-2.3,3.0],[.85,-1.15,4.0],[1.0,0,4.9],[.85,1.15,3.6],[.55,2.3,2.6]]){
+ L.spires=[];{const ox=Math.cos(aS),oz=Math.sin(aS);for(const q of[[.55,-2.3,2.5],[.85,-1.15,2.9],[.85,1.15,2.9],[.55,2.3,2.5]]){
   const x=seam.x+ox*q[0]-oz*q[1],z=seam.z+oz*q[0]+ox*q[1];if(Math.hypot(x,z)>R-.75)continue;L.spires.push([x,z,q[2]]);L.ko.push({x:x,z:z,r:.6,n:'spire'});}
   for(let i=1;i<L.spires.length;i++){const p=L.spires[i-1],e=L.spires[i];L.ko.push({x:(p[0]+e[0])/2,z:(p[1]+e[1])/2,r:.42,n:'conduit'});}}
  for(let k=0;k<6;k++){const a0=aS+k*TAU/6+(k?T.rr(-.16,.16):0),ph=T.rnd()*TAU,amp=k?T.rr(.05,.13):0,end=k?R-.5:R-3.2,pts=[];
@@ -451,6 +482,7 @@ function* layoutSteps(T){const L=newLayout(),fn=LAYOUTS[T.P.layout]||layGrid;let
  safe('layout '+T.P.layout,()=>{it=fn(T,L);});
  if(it&&typeof it.next==='function')for(;;){let r;try{r=it.next();}catch(e){perr('layout '+T.P.layout+': '+(e&&e.message?e.message:e));break;}if(r.done)break;yield 1;}
  yield 1;safe('outskirts',()=>outskirts(T,L));safe('dressStreets',()=>dressStreets(T,L));
+ if(T.id==="descendants")familyLayout(T,L);
  L.anchors.entries=L.entries.map(e=>[e.x,e.z]);return L;}
 // B2 r3 outskirts (owner: density falls off towards the edge): fields in the band b..1.3b and a few farm houses with yards,
 // all hash-placed (layout rnd() stream unchanged), every corner inside .97 R
@@ -607,10 +639,32 @@ function emitLot(B,l,S,mid){if(B.T.P.nf){nfPick(B);nfLot(B,l);}const T=B.T,P=T.P
  if(T.id==='normaltech'&&k==='mid'&&l.seed%4===0){wc=hex(['#56646E','#4E5A60','#62686C'][l.seed%3],T.A);win.bay=.2;win.lit=P.lit*1.15;}   // B2 r2: glazed office variant
  if(l.nf==='pv'){wc=hex(l.tw?['#4E5C6C','#56636F','#4A5766'][l.seed%3]:['#34404E','#3A4652','#303B47'][l.seed%3],T.A);win.bay=.18;win.lit=P.lit*(l.tw?1.25:1.1);}else if(l.nf==='tim'){wc=hex(PAL.timberL,T.A);win.bay=.24;}   // r5 C; r6 N: towers a lighter blue-grey glass + more lit bays so they stand off the podiums
  if(l.lab){win.lit=P.lit*.04;wc=tone(wc,.62);}                    // B2 r4: o1984 research compound - unlit, darker (NEAR + MID)
+ if(T.id==='descendants'){
+  const clay=hex(['#A64D35','#743930','#53646A','#A56240'][l.seed%4],T.A);
+  for(let i=0;i<3;i++)rc[i]=clay[i];
+  wc=hex(['#B47A56','#C69C73','#99785F','#B49678'][l.seed%4],T.A);
+ }
  const rk=(k==='slab'||k==='mid')?'flat':P.roof==='mix'?(l.seed%3?'pitched':'flat'):P.roof;
  if(!mid||s.hi-s.lo>.03)prism(b,rectPts(l.x,l.z,l.w+.04,l.d+.04,l.ry),s.lo-.15,y0,tone(wc,.6),null,mid?false:null);
  prism(b,pts,y0,y1,wc,win,rk==='pitched'?false:rc);
  const rh=Math.min(l.w,l.d)*(.34+.1*hash2(l.seed,1.7))*(T.id==='descendants'?1.45:1);   // r4: descendants = steep old roofs (NEAR+MID)
+ if(T.id==='descendants'&&rk==='pitched'&&!mid){
+  const ang=l.ry+(l.d>l.w?PI/2:0),w=Math.max(l.w,l.d),d=Math.min(l.w,l.d);
+  const trim=hex('#B99872',T.A),tile=hex('#733E32',T.A);
+  const detail=(u,v,h,sx,sy,sz,col)=>{const p=rotP(u,v,ang);box(S.building,l.x+p[0],h,l.z+p[1],sx,sy,sz,ang,col);};
+  detail(0,0,y1+rh-.03,w+.1,.072,.085,tile);
+  for(const side of [-1,1]){
+   detail(0,side*(d*.5+.033),y1-.066,w+.09,.08,.08,trim);
+   const u=side*w*.31;
+   detail(u,0,y1+.46*rh,.143,rh*.54+.24,.145,tile);
+   detail(u,0,y1+rh+.222,.18,.047,.18,trim);
+   if(w>1.18&&l.seed%3){
+    detail(side*w*.22,d*.29,y1+rh*.26,.235,rh*.39,.25,trim);
+    detail(side*w*.22,d*.42,y1+rh*.35,.146,rh*.23,.02,hex('#34313A',T.A));
+    detail(side*w*.22,d*.29,y1+rh*.65,.29,.055,.3,tile);
+   }
+  }
+ }
  if(rk==='pitched')roof(b,l.x,y1,l.z,l.w,l.d,l.ry,rh,l.seed%4===0?'hip':'gable',rc,.05,wc);
  else if(rk==='green')box(b,l.x,y1,l.z,l.w+.1,.05,l.d+.1,l.ry,tone(wc,.8),null,hex(PAL.greenRoof,T.A*(mid?1.35:1)));   // C1 r5: MID roofs lighter so each house reads against the ring lane
  if(l.nf&&l.nf!=='pod')nfDeco(B,l,S,mid,y0,y1,wc);else if(P.nf&&rk==='flat'&&!l.lab&&!l.pad&&hash2(l.seed*.29,6.1)<(l.nf?.55:.4))nfFarm(B,l,S,mid,y1);   // r5 C; r6 N: podium roofs farmed too
@@ -860,10 +914,395 @@ function treeOne(B,S,mid,sl){if(mid)return;const T=B.T;B.L.trees.push({x:sl.x,z:
 function plaza(B,S,mid,sl){const T=B.T,st=hex(PAL.stone,T.A);disc(S.ground,T,sl.x,sl.z,sl.r,mid?2:4,mid?14:24,hex(PAL.stone,(mid?.56:.78)*T.A),.03);if(mid)return;   // r7 P: MID plaza disc darker (hub of the 'radial disc' read)
  const y=T.yl(sl.x,sl.z);cyl(S.building,sl.x,y-.08,sl.z,.34,.34,.18,12,st,tone(st,.45));cyl(S.building,sl.x,y,sl.z,.06,.05,.46,6,st,true);cyl(S.building,sl.x,y+.46,sl.z,.13,.1,.04,8,st,true);
  addLight(B,sl.x+sl.r*.6,y+.4,sl.z,PAL.lamp,.6,2.5);}
-function seam(B,S,mid,sl){const T=B.T;disc(S.ground,T,sl.x,sl.z,sl.r*.9,mid?1:2,mid?10:18,hex(PAL.stone,.7*T.A),.03);
- if(!mid)cyl(S.building,sl.x,T.yl(sl.x,sl.z)-.08,sl.z,.55,.55,.14,14,hex(PAL.stone,.9*T.A),true);}
+// A civic clock reappears in the architecture of the next generation.
+function townDial(B,S,x,y,z,a,r,machine){
+ const T=B.T,glass=em(B,machine?'#6FE0EF':'#FFD389',.92),rim=hex(machine?'#DFA158':'#6F442D',T.A);
+ const at=(u,v,d)=>[x+Math.cos(a)*u+Math.sin(a)*d,y+v,z-Math.sin(a)*u+Math.cos(a)*d];
+ const pol=(i,k,d)=>at(r*k*Math.sin(i*TAU/24),r*k*Math.cos(i*TAU/24),d);
+ for(let i=0;i<24;i++){
+  strut(S.light,at(0,0,0),pol(i,.94,0),r*.145,glass);
+  strut(S.building,pol(i,1,.015),pol(i+1,1,.015),r*.12,rim);
+  if(i%2===0)strut(S.building,pol(i,.7,r*.17),pol(i,.92,r*.17),.019,rim);
+ }
+}
+// The Last Generation. Local u runs from the human plaza to the machine city.
+// Keep the foreground clear so the smaller figures read from the Atlas camera.
+function familyLayout(T,L){
+ const a=L.slots.seam.a,c=Math.cos(a),s=Math.sin(a);
+ const outside=(x,z,p)=>{const u=c*x+s*z,v=c*z-s*x;
+  return u<1.7-p||u>9.25+p||v>1.6+p||v< -8.4-p;};
+ L.lots=L.lots.filter(o=>outside(o.x,o.z,.59*Math.max(o.w,o.d)));
+ L.trees=L.trees.filter(o=>outside(o.x,o.z,.42));
+ L.lamps=L.lamps.filter(o=>outside(o.x,o.z,.1));
+ L.gardens=L.gardens.filter(o=>outside(o.x,o.z,.25));
+ L.fields=L.fields.filter(o=>outside(o.x,o.z,.35));
+}
+function familyCourt(B,S,mid){
+ const T=B.T,TH=T.THREE,a=B.L.slots.seam.a,c=Math.cos(a),s=Math.sin(a);
+ const at=(u,v)=>[u*c-v*s,u*s+v*c],alt=(u,v)=>T.yl(...at(u,v));
+ const color=x=>hex(x,T.A),wood=color('#995035'),brass=color('#CF945B'),pale=color('#E8CD9E'),blue=color('#284F57');
+ const ground=(u,v,w,d,h,col)=>{const [x,z]=at(u,v);rectGrid(S.ground,T,x,z,w,d,-a,Math.ceil(w),Math.ceil(d),col,h);};
+ const block=(u,v,y,w,h,d,col,b=S.building)=>{const [x,z]=at(u,v);box(b,x,y,z,w,h,d,-a,col);};
+ ground(5.32,-2.15,7.24,7.22,.072,color('#66744D'));
+ ground(5.31,-2.57,6.94,4.05,.097,color('#B89F7F'));
+ for(const v of [-4.55,-3.25,-1.9,-.56])ground(5.31,v,6.95,.075,.12,pale);
+ for(let i=0;i<12;i++)ground(2.06+i*.588,-2.57,.028,3.97,.122,color('#927A62'));
+ // Grand Library. Open reading rooms flank a domed central portico.
+ const Y=alt(4.65,.54),P=(u,h,v)=>{const [x,z]=at(u,v);return[x,Y+h,z];};
+ const cream=color('#F3DFB8'),walnut=color('#562E24'),slate=color('#254450');
+ const slab=(u,v,h,w,d,b,col)=>block(u,v,Y+h,w,b,d,col);
+ for(let j=0;j<3;j++)slab(4.65,.52,-.21+.17*j,5.35-.17*j,2.42-.17*j,.18,j===1?brass:pale);
+ slab(4.65,1.36,.3,4.92,.21,1.83,walnut);
+ for(const u of [2.28,7.02])slab(u,.55,.3,.16,1.81,1.84,pale);
+ // Continuous stacks. Individual spines are single front faces.
+ const bindings=['#9C3D29','#36777B','#DEAA53','#623B35','#35526C','#BF6636'].map(color);
+ if(!mid)for(let j=0;j<5;j++){
+  const h=.34+j*.342;
+  slab(4.65,1.09,h,4.6,.41,.048,wood);
+  for(let k=0;k<38;k++){
+   const u=2.39+k*.119,b=h+.05,e=b+.19+.029*((k*7+j*3)%4);
+   quad(S.building,P(u,b,.95),P(u,e,.95),P(u+.101,e,.95),P(u+.101,b,.95),bindings[(k*5+j*j+Math.floor(k/4))%6],null);
+  }
+ }
+ for(const u of [2.4,3.69,5.61,6.9]){
+  const [x,z]=at(u,-.316);
+  cyl(S.building,x,Y+.31,z,.122,.098,1.78,8,cream,true);
+  for(const h of [.305,1.942])slab(u,-.316,h,.33,.34,.14,pale);
+  if(!mid)slab(u,-.316,1.897,.267,.267,.05,brass);
+ }
+ for(const u of [3.09,6.21]){
+  slab(u,.24,.83,1.28,.54,.093,wood);
+  for(const side of [-1,1]){
+   slab(u+side*.46,.24,.3,.1,.41,.53,walnut);
+   for(const k of [-1,1])quadUp(S.building,P(u+side*.302,.938,.088),P(u+side*.302+.195*k,.99,.088),P(u+side*.302+.195*k,.99,.38),P(u+side*.302,.938,.38),cream);
+  }
+ }
+ slab(4.65,.51,2.065,5.05,2.04,.21,pale);
+ slab(4.65,.51,2.272,5.26,2.18,.08,brass);
+ slab(4.65,.51,2.34,5.14,2.06,.16,slate);
+ for(const u of [2.93,6.37]){
+  slab(u,.51,2.49,1.26,1.75,.089,brass);
+  slab(u,.51,2.57,1.17,1.66,.062,color('#457981'));
+  if(!mid){
+   for(let j=0;j<6;j++)slab(u,-.27+.31*j,2.628,1.19,.037,.033,slate);
+   slab(u,.51,2.629,.048,1.66,.04,cream);
+  }
+ }
+ // Copper ribs and a lantern on a faceted clerestory.
+ const [cx,cz]=at(4.65,.51);
+ const drum=(h,r,r2,b,col)=>cyl(S.building,cx,Y+h,cz,r,r2,b,16,col,true);
+ drum(2.48,1.09,1,.12,cream);drum(2.6,.96,.96,.41,blue);drum(3,1.04,1,.095,brass);
+ const arc=(q,k)=>P(4.65+.991*Math.cos(k)*Math.cos(q),3.09+1.04*Math.sin(k),.51+.991*Math.cos(k)*Math.sin(q));
+ for(let i=0;i<16;i++){
+  const q=i*PI/8;
+  strut(S.building,P(4.65+.965*Math.cos(q),2.58,.51+.965*Math.sin(q)),arc(q,0),.058,cream);
+  for(let j=0;j<5;j++){
+   const k=j*.29,l=k+.29;
+   quadUp(S.building,arc(q,k),arc(q+PI/8,k),arc(q+PI/8,l),arc(q,l),color(i%2?'#428588':'#599FA0'));
+   if(!mid||i%2===0)strut(S.building,arc(q,k),arc(q,l),.032,brass);
+  }
+ }
+ drum(4.11,.21,.173,.25,cream);drum(4.36,.23,.02,.31,brass);
+ // Gilt open-book relief over the main entrance.
+ const apex=P(4.65,2.93,-.643);
+ tri(S.building,P(3.44,2.24,-.643),apex,P(5.86,2.24,-.643),slate);
+ for(const side of [-1,1]){
+  strut(S.building,P(4.65+side*1.24,2.24,-.65),apex,.068,cream);
+  const edge=4.65+side*.397;
+  const page=[P(4.65,2.315,-.674),P(4.65,2.56,-.674),P(edge,2.659,-.674),P(edge,2.401,-.674)];
+  if(side<0)page.reverse();
+  quad(S.building,...page,cream,null);
+  strut(S.building,P(4.65,2.292,-.69),P(edge,2.375,-.69),.026,brass);
+ }
+ // Inlaid compass, draped over the plaza.
+ const paving=(q,r)=>{const [x,z]=at(5.03+r*Math.cos(q),-2.61+r*Math.sin(q));return [x,T.yl(x,z)+.149,z];};
+ for(let j=0;j<8;j++){
+  const q=j*PI/4,tip=paving(q,j%2?.68:1.07);
+  for(const side of [-1,1])triUp(S.ground,paving(0,0),tip,paving(q+side*.39,.42),side<0?slate:cream);
+ }
+ const by=alt(5,-5.03);
+ for(let i=0;i<2;i++){
+  const u=1.94+4.79*i;
+  block(u,-5.73,alt(u,-5.73),1.17,.29,.51,wood);
+  for(let j=0;j<6;j++){
+   const [x,z]=at(u-.45+j*.18,-5.73+.053*(j%2));
+   cyl(S.foliage,x,T.yl(x,z)+.28,z,.15,.11,.2,5,color(j%2?'#739552':'#52815C'),true);
+   cyl(S.foliage,x,T.yl(x,z)+.47,z,.08,.05,.09,5,color(j%2?'#FFE39A':'#FD8563'),true);
+  }
+ }
+ for(const u of [4.22,5.78])block(u,-5.03,by,.09,.43,.49,blue);
+ for(let i=0;i<3;i++){
+  block(5,-5.21+.155*i,by+.405,1.98,.063,.13,wood);
+  block(5,-4.82,by+.55+i*.125,1.98,.088,.065,brass);
+ }
+ for(const u of [3.08,7.84]){
+  const [x,z]=at(u,-6.25),y=T.yl(x,z);
+  disc(S.ground,T,x,z,.94,2,14,color("#61734B"),.08);
+  cyl(S.building,x,y,z,.61,.56,.29,9,pale,true);
+  cyl(S.building,x,y+.25,z,.085,.053,1.24,7,wood,true);
+  for(let i=0;i<7;i++){
+   const q=i*2.4,r=i?.4:0,px=x+r*Math.cos(q),pz=z+r*Math.sin(q),yy=y+1.5+.18*Math.cos(q*2);
+   strut(S.building,[x,y+.86,z],[px,yy,pz],.046,wood);
+   cyl(S.foliage,px,yy-.29,pz,.16,.38,.32,7,color('#A54C22'),true);
+   cyl(S.foliage,px,yy+.03,pz,.38,.15,.39,7,color(['#DF7934','#E4AF43','#C65A2B'][i%3]),true);
+  }
+ }
+ // Arcaded arrival hall along the machine edge, one opening per lane.
+ for(let j=0;j<4;j++){
+  const v=-.75-j*1.32,b=alt(9.19,v);
+  block(9.19,v,b-.2,.8,1.99,.16,blue);
+  block(8.78,v,b+.03,.064,1.68,.083,em(B,'#85F1EB',.78),S.light);
+  if(j<3){
+   block(9.19,v-.66,b+1.68,1.12,.15,1.38,brass);
+   block(9.19,v-.66,b+1.83,.85,.19,1.1,blue);
+  }
+ }
+ // Repeat the motif in brass on the archive and as light on the receiving gates.
+ function quatrefoil(u,v,y,r,lit){
+  const [x,z]=at(u,v);
+  cyl(S.building,x,y,z,r,r,.068,12,brass,true);
+  cyl(S.building,x,y+.067,z,r*.91,r*.91,.035,12,blue,true);
+  for(let j=0;j<4;j++){
+   const [px,pz]=at(u+.46*r*Math.cos(j*PI/2),v+.46*r*Math.sin(j*PI/2));
+   cyl(lit?S.light:S.building,px,y+.102,pz,r*.32,r*.26,.048,7,lit?(mid?em(B,'#80EFF1',.82):blue):pale,true);
+  }
+  cyl(S.building,x,y+.105,z,r*.2,r*.18,.062,7,brass,true);
+ }
+ for(let i=0;i<3;i++){
+
+  quatrefoil(9.19,-1.41-i*1.32,alt(9.19,-.75-i*1.32)+2.02,.41,true);
+ }
+ if(mid)return;
+ // Fixed-size silhouettes. Separate materials let each reader dissolve independently.
+ const dyes=['#B74332','#336A90','#C57823','#267968','#80518F','#A34738','#D98724'];
+ const stone=new TH.IcosahedronGeometry(1,0);
+ const batches=Array.from({length:8},(_,i)=>{
+  const machine=i===7;
+  const mesh=new TH.InstancedMesh(stone,new TH.MeshStandardMaterial({roughness:machine?.34:.85,metalness:machine?.23:0,transparent:!machine}),machine?160:32);
+  mesh.name=machine?'pt_children':i?'pt_reader_'+i:'pt_walkers';
+  mesh.frustumCulled=false;B.extra.push(mesh);return mesh;
+ });
+ const obj=new TH.Object3D(),up=new TH.Vector3(0,1,0),dir=new TH.Vector3(),colors={};
+ // Share a single batch for the segmented bezels, shutters and gimbals.
+ const parts=new TH.InstancedMesh(new TH.BoxGeometry(1,1,1),new TH.MeshStandardMaterial({metalness:.28,roughness:.38}),340);
+ parts.name='pt_gimbals';parts.frustumCulled=false;B.extra.push(parts);batches.push(parts);
+ const frame=new TH.Object3D(),local=new TH.Object3D();
+ let phase=0;
+ function figure(robot,i,u,v,yaw,gait,seatK,alpha,look){
+  const m=batches[robot?7:i];
+  if(!robot)m.material.opacity=alpha;
+  if(alpha<.003)return;
+  const sz=robot?alpha:1,[x,z]=at(u,v),floor=lerp(alt(u,v)+.13,by+.08,seatK);
+  const dye=dyes[i],dark='#1E2D40',skin=['#985E42','#E8B384','#CB875D'][i%3];
+  function pt(l,h,f,turn=0){
+   const b=yaw-a+turn;
+   return [x+sz*(Math.cos(b)*l+Math.sin(b)*f),floor+sz*h,z+sz*(-Math.sin(b)*l+Math.cos(b)*f)];
+  }
+  function piece(p,w,h,d,col,b=yaw-a){
+   obj.position.set(...p);obj.scale.set(w*sz,h*sz,d*sz);obj.rotation.set(0,b,0);write(col);
+  }
+  function write(col){
+   obj.updateMatrix();const k=m.count++;m.setMatrixAt(k,obj.matrix);
+   m.setColorAt(k,colors[col]||(colors[col]=new TH.Color(col).convertSRGBToLinear()));
+  }
+  function limb(p,q,w,col){
+   dir.set(q[0]-p[0],q[1]-p[1],q[2]-p[2]);const len=dir.length();
+   obj.position.set((p[0]+q[0])/2,(p[1]+q[1])/2,(p[2]+q[2])/2);
+   obj.quaternion.setFromUnitVectors(up,dir.normalize());obj.scale.set(sz*w,len*.62,sz*w);write(col);
+  }
+  if(robot){
+   const learn=ss(3+i*.6,6+i*.6,phase)*(1-ss(43,48,phase));
+   const listen=.5+.5*Math.cos(phase*1.6+i);
+   const recall=i===6?ss(37,41,phase)*(1-ss(43,48,phase)):0;
+   const lift=(i===6?.93+.4*(1-seatK):.99)+.036*Math.sin(phase*2+i);
+   // Turn from the open book to the gate. The last lens dips toward the vacant seat.
+   const focus=i===6?.44+1.1*recall:2.16*listen**3;
+   const heading=PI+focus-(i===6?1-seatK:ss(6.95,8.8,u))*1.62;
+   frame.position.set(x,floor+lift,z);
+   frame.rotation.set(-.26+.47*listen**3+.52*recall,heading-a,.09*Math.sin(phase+i),'YXZ');
+   frame.scale.setScalar(.83*sz);frame.updateMatrix();
+   function part(dx,dy,dz,w,h,d,rz,col,mesh=parts){
+    local.position.set(dx,dy,dz);local.scale.set(w,h,d);local.rotation.set(0,0,rz);
+    local.updateMatrix();obj.matrix.multiplyMatrices(frame.matrix,local.matrix);
+    const k=mesh.count++;mesh.setMatrixAt(k,obj.matrix);
+    mesh.setColorAt(k,colors[col]||(colors[col]=new TH.Color(col).convertSRGBToLinear()));
+   }
+   const ink='#132335',shell='#D9E4E4',gold='#E5A34F';
+   part(0,0,0,.396,.391,.318,0,ink,m);
+   part(0,0,-.127,.405,.404,.26,0,shell,m);
+   const aperture=.5+.5*Math.sin(phase*2.6+i);
+   const pupil=.112+.057*aperture;
+   part(0,0,.279,pupil,pupil,.076,0,i===6?'#FFCB54':'#32E7FF',m);
+   part(-.027,.027,.34,.058,.058,.035,0,'#FCFFFF',m);
+   for(let j=0;j<12;j++){
+    const q=j*PI/6+PI*phase/6;
+    part(.302*Math.cos(q),.302*Math.sin(q),.158,.087,.149,.146,q,j%3?'#BECBD3':gold);
+    const r=j*PI/6-5*PI*phase/24;
+    part(.222*Math.cos(r),.222*Math.sin(r),.252,.046,.113,.053,r,j%3?'#495D70':gold);
+   }
+   for(let j=0;j<4;j++){
+    const q=j*PI/2+.49*aperture,r=.126+.047*aperture;
+    part(r*Math.cos(q),r*Math.sin(q),.288,.081,.16,.032,q+.29,'#2B4256');
+    part(.371*Math.cos(q),.371*Math.sin(q),-.074,.07,.17,.175,q,learn>.5?gold:'#8196A6');
+   }
+   for(const side of [-1,1]){
+    part(side*.375,0,0,.13,.223,.212,0,ink);
+    part(side*.439,0,0,.05,.17,.168,0,shell);
+    part(side*.378,0,.113,.081,.05,.023,0,'#63F7FF');
+   }
+   return;
+  }
+  const hip=.535-.085*seatK,neck=hip+.43,head=neck+.15;
+  const hair=['#34252A','#62372B','#C9BCAB','#201F28'][i%4];
+  for(const side of [-1,1]){
+   const stride=gait*side;
+   const knee=pt(side*.086,hip-.222+.211*seatK,.045+stride*.086+.211*seatK);
+   const foot=pt(side*.086,.057+Math.max(0,stride)*.075,stride*.18+.29*seatK);
+   limb(pt(side*.082,hip,0),knee,.088,dark);limb(knee,foot,.066,'#304058');
+   piece(foot,.074,.061,.127,'#382723');
+   const elbow=pt(side*.206,hip+.135,.044);
+   const hand=pt(side*.144,hip+.21,.245);
+   limb(pt(side*.147,neck-.075,0),elbow,.079,dye);
+   limb(elbow,hand,.065,dye);piece(hand,.054,.059,.057,skin);
+   // Two ivory pages over a leather binding.
+   for(let k=0;k<2;k++){
+    obj.position.set(...pt(side*.081,hip+.236+k*.018,.25));
+    obj.rotation.set(.48,yaw-a,side*.22,'YXZ');
+    obj.scale.set(.112,.023,.129);write(k?'#FFF0C9':'#633720');
+   }
+  }
+  piece(pt(0,hip+.045,0),.195,.169,.152,dye);
+  piece(pt(0,hip+.242,0),.214,.238,.151,dye);
+  piece(pt(0,neck-.039,0),.171,.061,.144,'#EFD29D');
+  piece(pt(0,head,.028),.15,.173,.15,skin);
+  piece(pt(0,head+.076,-.009),.169,.133,.17,hair);
+  piece(pt(0,head+.015,-.076),.145,.134,.104,hair);
+  if(i%2)piece(pt(0,head+.08,-.171),.09,.09,.089,hair);
+ }
+ B.anims.push(time=>{
+  const t=descTime(B,time),reset=ss(43,48,t);
+  phase=t;
+  for(const m of batches)m.count=0;
+  // Warm reading lights dim as strokes of the archive travel to the gates.
+  const token=(u,v,h,w,b,d,red,green,blue)=>{
+   const [x,z]=at(u,v);
+   obj.position.set(x,h,z);obj.rotation.set(0,-a,0);obj.scale.set(w,b,d);obj.updateMatrix();
+   const k=parts.count++;parts.setMatrixAt(k,obj.matrix);parts.setColorAt(k,new TH.Color(red,green,blue));
+  };
+  const warmth=1-descShift(B,t);
+  for(let j=0;j<4;j++)token(2.97+1.12*j,.86,Y+1.97,1.04,.08,.12,.14+2*warmth,.07+warmth,.03+.32*warmth);
+  for(let j=0;j<9;j++){
+   const p=(t/4+j/9)%1, intensity=Math.sin(PI*p)*ss(6,11,t)*(1-ss(32,37,t));
+   if(intensity<.01)continue;
+   const u=6.94+p*2.25,v=.21-1.62*p;
+   token(u,v,Y+2.26-.12*p+.38*Math.sin(PI*p),.13,.082,.09,intensity*(2-p),intensity*1.7,intensity*(.33+2*p));
+  }
+  // Repeat the four archive lights on the clock tower below its dial.
+  const tower=B.L.slots.seam,base=T.yl(tower.x,tower.z);
+  for(let j=0;j<4;j++){
+   const q=j*PI/2,level=ss(20+j,22+j,t)*(1-ss(43,48,t));
+   token(Math.hypot(tower.x,tower.z)+.29*Math.cos(q),-.804,base+2.56+.29*Math.sin(q),.184,.186,.06,.1+.12*level,.18+1.8*level,.22+2*level);
+  }
+  for(let j=0;j<8;j++){
+   const q=(j+.5)*PI/4;
+   token(4.65+.97*Math.cos(q),.51+.97*Math.sin(q),Y+2.792,.122,.257,.12,.09+2*warmth,.17+.93*warmth,.2+.14*warmth);
+  }
+  const leaves=batches[7];
+  for(let lane=0;lane<3;lane++){
+   const y=alt(9.19,-.75-lane*1.32)+2.184;
+   const arrival=[19,22,20][lane];
+   for(let j=0;j<4;j++){
+    const [x,z]=at(9.19+.189*Math.cos(j*PI/2),-1.41-lane*1.32+.189*Math.sin(j*PI/2));
+    const light=ss(arrival-.7+j*.19,arrival+.5+j*.19,t)*(1-reset);
+    obj.position.set(x,y,z);obj.rotation.set(0,0,0);obj.scale.set(.149,.05,.149);obj.updateMatrix();
+    const k=leaves.count++;
+    leaves.setMatrixAt(k,obj.matrix);
+    leaves.setColorAt(k,new TH.Color(.035+.17*light,.104+.86*light,.14+.86*light));
+   }
+  }
+  for(let i=0;i<6;i++){
+   const row=i%3,start=[2.28,3.25,2.56,5.66,6.52,5.28][i];
+   const v=-1.24-row*1.32,walk=ss(0,14+i,t)*(1-reset),u=start+walk*(i<3?1.49:1.12);
+   const depart=[20,18,23,12,15,13][i];
+   const split=ss(depart,depart+8,t)*(1-reset);
+   const parent=1-ss(depart+2,depart+8,t)*(1-reset);
+   const gait=Math.sin(4*t+i)*Math.sin(PI*walk);
+   figure(false,i,u-.17,v+.27,PI/2+.84+.31*split,gait,0,parent,0);
+   const onward=lerp(u+.32,9.24,split),turn=ss(depart-2,depart,t)*(1-reset);
+   figure(true,i,onward,v-.24-.1*Math.sin(PI*split),PI/2-.06+.06*turn,gait*(1-split)+Math.sin(7*t)*Math.sin(PI*split),0,1-ss(.93,1,split),-.26*(1-turn)+1.18*Math.sin(PI*split));
+  }
+  const away=ss(13,25,t)-ss(31,39,t),sit=1-ss(.001,.1,away);
+  figure(false,6,4.57,-5.04,PI,0,1,1-ss(29,33,t)*(1-reset),0);
+  figure(true,6,5.47+3.28*away,-5.04+.23*Math.sin(away*PI),PI+(t<29?-1:1)*(1-sit)*PI/2,Math.sin(t*6)*(1-sit),sit,1,.87*sit);
+  for(const m of batches){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;}
+ });
+}
+
+function seam(B,S,mid,sl){
+ familyCourt(B,S,mid);
+ const T=B.T,a=sl.a,y=T.yl(sl.x,sl.z),x=sl.x,z=sl.z;
+ const steel=hex('#254456',T.A),trim=hex('#CD8744',T.A),shell=hex('#B8D7D5',T.A);
+ const base=hex('#A77153',T.A);
+ disc(S.ground,T,x,z,1.38,2,16,steel,.039);
+ const tier=(h,w,d,b,c)=>box(S.building,x,y+h,z,w,b,d,-a,c);
+ tier(-.14,1.65,1.52,1.22,base);
+ tier(1.07,1.83,1.68,.17,trim);
+ tier(1.23,1.35,1.32,4.05,steel);
+ const loc=(u,v)=>rotP(u,v,-a);
+ for(const side of [-1,1]){
+  for(const v of [-1,1]){
+   const [dx,dz]=loc(side*.66,v*.65);
+   box(S.building,x+dx,y+1.21,z+dz,.16,4.35,.16,-a,shell);
+  }
+  const [dx,dz]=loc(0,side*.72);
+  if(!mid)townDial(B,S,x+dx,y+4.47,z+dz,-a+(side<0?PI:0),.65,true);
+ }
+ for(let j=0;j<8;j++){
+  const h=1.34+j*.28;
+  tier(h,1.56,1.54,.073,shell);
+  if(!mid)tier(h+.1,1.38,1.37,.046,trim);
+ }
+ tier(3.55,1.71,1.65,.17,trim);
+ tier(5.26,1.76,1.71,.16,trim);
+ for(let j=0;j<6;j++){
+  const rr=.99-.106*j;
+  cyl(S.building,x,y+5.42+.176*j,z,rr,rr-.084,.104,8,j%2?trim:shell,true);
+ }
+ cyl(S.building,x,y+5.4,z,.52,.1,1.65,8,steel,true);
+ cyl(S.light,x,y+6.28,z,.17,.002,1.28,6,em(B,'#8BDFE7',.85),true);
+ if(!mid)B._second={x,z,y:y+4.47,a:-a};
+}
+// A single instanced batch drives both clocks, with a shared time base.
+function clockHands(B){
+ if(!B._clock||!B._second)return;
+ const T=B.T,TH=T.THREE,hands=[];
+ for(const m of [false,true]){
+  const c=m?B._second:B._clock;
+  for(let i=0;i<(m?2:4);i++){
+   const a=c.a+i*(m?PI:PI/2),p=rotP(0,m?.87:.547,a);
+   for(let h=0;h<2;h++)hands.push({machine:m,a,x:c.x+p[0],z:c.z+p[1],y:c.y+(m?0:2.13),h,r:m?.65:.33});
+  }
+ }
+ const geo=new TH.BoxGeometry(1,1,1);geo.translate(0,.5,0);
+ const mesh=new TH.InstancedMesh(geo,new TH.MeshBasicMaterial({color:0x172131}),hands.length);
+ mesh.frustumCulled=false;mesh.name='pt_shared_time';B.extra.push(mesh);
+ const p=new TH.Object3D();
+ B.anims.push(t=>{
+  hands.forEach((o,i)=>{
+   const time=descTime(B,t);
+   const stop=Math.min(time,34)+ss(43,48,time)*(time-34);
+   const angle=-(o.h?5.2:.87)-(o.machine?time:stop)*TAU/(o.h?144:12);
+   p.position.set(o.x,o.y,o.z);p.rotation.set(0,o.a,angle,'YXZ');
+   p.scale.set(o.r*.108,o.r*(o.h?.54:.83),.038);p.updateMatrix();mesh.setMatrixAt(i,p.matrix);
+  });
+  mesh.instanceMatrix.needsUpdate=true;
+ });
+}
+// The last generation gives way over 34 s. Hold the empty town before replay.
+function descTime(B,t){return B.T.site.rm?18:((t%48)+48)%48;}
+function descShift(B,t){const u=descTime(B,t);return ss(1,34,u)*(1-ss(43,48,u));}
 function emptying(B,S,mid){if(mid)return;const U=B.U,o0=clamp(+B.T.P.out||0,0,.9);
- B.anims.push(t=>{const p=((t/180)%1+1)%1;U.uOut.value=lerp(o0,.92,p<.85?p/.85:(1-p)/.15);});}
+ B.anims.push(t=>{U.uOut.value=lerp(o0,1,descShift(B,t));});}
 // ======================= (16b) G1 S2 r5: the world OUTSIDE the zookeeper fence and the growing machine city of descendants =======
 // Both are placed from their own seeded stream (mulberry32 of the town seed), computed ONCE per build and emitted by the NEAR and the
 // MID pass from the same list, so the MID silhouette matches NEAR. Density thins outward (no ring edge); P.keepA (host: road-spur
@@ -899,26 +1338,78 @@ function descCity(B,S,mid){const T=B.T,L=B.L,sl=L.slots.seam;if(!sl)return;const
  if(!B._dc){const r=mulberry32(((T.seed|0)*17+4421)>>>0),it=[],HW=+T.P.mcHW||.82;
   for(let k=0;k<1400&&it.length<(+T.P.mcN||86);k++){const da=(r()*2-1)*HW,u=r(),rr=R*(.86+.72*u),a=aS+da*(1+.35*u),x=Math.cos(a)*rr,z=Math.sin(a)*rr,ty=r(),hr=r(),ry=a+(r()<.5?0:PI/2);
    const edge=Math.abs(da)/HW;if(r()<Math.max(ss(.45,1,u),ss(.55,1,edge))*.85)continue;if(keepClear(T,x,z,1.4))continue;
-   if(inLot(L,x,z,.45)||nearStreet(L,x,z,.25))continue;if(L.spires&&L.spires.some(q=>Math.hypot(q[0]-x,q[1]-z)<1.0))continue;
+   if((rr<11.2&&da<0&&da>-.69)||Math.hypot(x-sl.x,z-sl.z)<2.02||inLot(L,x,z,.45)||nearStreet(L,x,z,.25))continue;if(L.spires&&L.spires.some(q=>Math.hypot(q[0]-x,q[1]-z)<1.0))continue;
    const rad=ty<.45?.24:ty<.85?.45:.7;if(it.some(o=>Math.hypot(o.x-x,o.z-z)<o.rad+rad+.2))continue;
    const f=(1-.6*u)*(1-.45*edge);it.push({x,z,ty:ty<.45?'sp':ty<.85?'tw':'deck',rad,ry,h:(ty<.45?2.4+hr*3.6:ty<.85?1.4+hr*3.0:.35+hr*.3)*f+.3,lit:hr>.6,u});}
   // three towers still being assembled (they rise slowly; host freezes them at t=0 under reduced motion)
   const g=[];for(const o of it)if(o.ty==='tw'&&o.u>.15&&o.u<.6&&g.length<3){o.grow=1;g.push(o);}
   B._dc={it,g};}
- const DC=B._dc,pc=hex('#868C94',T.A),pc2=hex('#737980',T.A),dk=hex('#555A63',T.A),THREE=T.THREE;   // r5: pale grey -> 1 step darker; r7 P: one more step ('#9CA3AB'/'#858C95'; vision 'icy-blue spire forest')
+ const DC=B._dc,pc=hex('#C1D9D6',T.A),pc2=hex('#618995',T.A),dk=hex('#2B4859',T.A),THREE=T.THREE;   // r5: pale grey -> 1 step darker; r7 P: one more step ('#9CA3AB'/'#858C95'; vision 'icy-blue spire forest')
  for(const o of DC.it){const s=seat(T,rectPts(o.x,o.z,o.rad*2,o.rad*2,o.ry)),y=s.lo-.1;if(o.grow)continue;
-  if(o.ty==='sp'){cyl(S.building,o.x,y,o.z,o.rad*1.2,o.rad,.25,6,dk,true);cyl(S.building,o.x,y+.25,o.z,o.rad*.7,o.rad*.16,o.h,6,pc,true);
-   if(!mid){for(let k=0;k<3;k++){const b=o.ry+k*TAU/3,p=[Math.cos(b)*o.rad*.5,Math.sin(b)*o.rad*.5];box(S.building,o.x+p[0],y+.25,o.z+p[1],.02,o.h*.5,.08,-b,pc2);}
-    if(o.lit)box(S.light,o.x,y+.25+o.h*.7,o.z,.04,.04,.04,0,em(B,PAL.cool,.5));}}
-  else if(o.ty==='tw'){const w=o.rad*1.5,d=o.rad*1.1;box(S.building,o.x,y,o.z,w,o.h*.62,d,o.ry,pc2,null,pc);box(S.building,o.x,y+o.h*.62,o.z,w*.72,o.h*.38,d*.72,o.ry,pc,null,tone(pc,1.06));
-   if(o.lit){const p=rotP(0,d*.36+.012,o.ry);box(S.light,o.x+p[0],y+o.h*.8,o.z+p[1],w*.4,.03,.01,o.ry,em(B,PAL.cool,.45));}}
-  else{box(S.building,o.x,y,o.z,o.rad*2.2,o.h,o.rad*1.5,o.ry,dk,null,pc2);}
+  // Carry the old town street pattern into narrow machine service walks.
+  if(!mid)disc(S.ground,T,o.x,o.z,o.rad+.32,1,6,dk,.032);
+  let link=null,dist=2.8;
+  for(const p of DC.it){
+   const d=Math.hypot(p.x-o.x,p.z-o.z);
+   if(p.u<o.u&&d<dist&&!keepClear(T,(p.x+o.x)/2,(p.z+o.z)/2,1.25)){link=p;dist=d;}
+  }
+  if(link&&!mid){
+   const h=T.yl(link.x,link.z);
+   strut(S.building,[o.x,T.yl(o.x,o.z)+.074,o.z],[link.x,h+.074,link.z],.112,dk);
+   if(!mid)strut(S.light,[o.x,T.yl(o.x,o.z)+.17,o.z],[link.x,h+.17,link.z],.02,em(B,'#70BEC5',.58));
+  }
+  // Paired ceramic vanes fold away from an illuminated spine.
+  const copper=hex('#C88E56',T.A),ice=em(B,'#82E2E4',.68);
+  const at=(u,h,v)=>{const p=rotP(u,v,o.ry);return [o.x+p[0],y+h,o.z+p[1]];};
+  if(!mid)cyl(S.building,o.x,y-.06,o.z,o.rad*1.14,o.rad,.26,6,dk,true);
+  if(mid){
+   if(o.ty==='sp')cyl(S.building,o.x,y,o.z,.195,.024,o.h*1.14+.49,5,pc,true);
+   else if(o.ty==='tw'){
+    const h=o.h*(o.lit?1.62:1.1);
+    box(S.building,o.x,y,o.z,.68,h,.57,o.ry,pc2,null,copper);
+    box(S.building,o.x,y+h*.67,o.z,.72,.08,.63,o.ry,pc);
+   }else box(S.building,o.x,y,o.z,1.22,o.h,1.22,o.ry,dk,null,pc);
+  }
+  else if(o.ty==='sp'){
+   const h=o.h*1.14;
+   cyl(S.building,o.x,y+.18,o.z,.137,.059,h,6,pc2,true);
+   for(const side of [-1,1]){
+    const foot=at(.08*side,.18,0),elbow=at(.225*side,h*.7,0),tip=at(.054*side,h+.24,0);
+    strut(S.building,foot,elbow,.079,pc);
+    strut(S.building,elbow,tip,.072,pc);
+    if(!mid)strut(S.light,at(0,.32,.135*side),at(0,h,.072*side),.019,ice);
+   }
+   cyl(S.building,o.x,y+h+.2,o.z,.112,.018,.32,6,copper,true);
+  }
+  else if(o.ty==='tw'){
+   const h=o.h*(o.lit?1.62:1.1);
+   box(S.building,o.x,y,o.z,.55,h,.51,o.ry,dk);
+   for(const side of [-1,1]){
+    const [x,,z]=at(side*.294,0,0);
+    box(S.building,x,y,z,.115,h*(side===1?1.04:.91),.6,o.ry,pc);
+   }
+   for(const side of [-1,1])for(let f=-1;f<=1;f++){
+    const [x,,z]=at(.36*side,0,f*.185);
+    box(S.building,x,y+.12,z,.055,h*.78,.064,o.ry,f?pc2:copper);
+   }
+   const count=Math.max(3,Math.floor(h/.41));
+   for(let j=1;j<=count;j++){
+    const yy=y+j*h/count;
+    box(S.building,o.x,yy,o.z,.78,.07,.66,o.ry,j===count?copper:pc2);
+    if(!mid&&j%2)box(S.light,o.x,yy-.051,o.z,.574,.038,.532,o.ry,ice);
+   }
+  }else{
+   cyl(S.building,o.x,y,o.z,o.rad,o.rad*.94,o.h,8,dk,true);
+   cyl(S.building,o.x,y+o.h,o.z,o.rad,o.rad,.079,8,pc,true);
+   cyl(S.building,o.x,y+o.h+.08,o.z,o.rad*.72,o.rad*.66,.094,8,pc2,true);
+  }
   if(!mid&&B.farSp<=480)farBox(B,'building',o.x,y,o.z,o.rad*1.4,o.h,o.rad*1.4,o.ry,pc2);}
- for(const o of DC.g){const s=seat(T,rectPts(o.x,o.z,o.rad*2,o.rad*2,o.ry)),y=s.lo-.1,b=buf(),w=o.rad*1.5,d=o.rad*1.1,H=o.h*1.25;
-  box(b,0,0,0,w,H,d,o.ry,pc2,null,pc);if(!mid){for(const c of[[1,1],[-1,1],[1,-1],[-1,-1]]){const p=rotP(c[0]*(w/2+.05),c[1]*(d/2+.05),o.ry);box(b,p[0],H-.02,p[1],.04,.5,.04,o.ry,dk);}
+ for(const o of DC.g){const s=seat(T,rectPts(o.x,o.z,o.rad*2,o.rad*2,o.ry)),y=s.lo-.1,b=buf(),w=o.rad*1.5,d=o.rad*1.1,H=o.h*1.56;
+  box(b,0,0,0,w,H,d,o.ry,dk,null,pc);
+  if(!mid)for(let j=1;j<=8;j++)box(b,0,H*j/8,0,w+.13,.07,d+.13,o.ry,j===8?hex('#D59E5B',T.A):pc);if(!mid){for(const c of[[1,1],[-1,1],[1,-1],[-1,-1]]){const p=rotP(c[0]*(w/2+.05),c[1]*(d/2+.05),o.ry);box(b,p[0],H-.02,p[1],.04,.5,.04,o.ry,dk);}
    box(b,0,H+.48,0,w+.14,.04,.04,o.ry,dk);}
   const m=new THREE.Mesh(geomOf(T,b),B.M.metal);m.name='pt_grow';m.position.set(o.x,y,o.z);(mid?B.extraMid:B.extra).push(m);(o.ms=o.ms||[]).push(m);}
- if(!mid)B.anims.push(t=>{for(let i=0;i<DC.g.length;i++){const o=DC.g[i],p=((t/240+i*.31)%1+1)%1,k=p<.82?lerp(.3,1,ss(0,.82,p)):lerp(1,.3,ss(.82,1,p));if(o.ms)for(const m of o.ms)m.scale.y=k;}});}
+ if(!mid)B.anims.push(t=>{for(let i=0;i<DC.g.length;i++){const o=DC.g[i],p=descTime(B,t),k=.22+.78*ss(i*6,18+i*6,p)*(1-ss(43,48,p));if(o.ms)for(const m of o.ms)m.scale.y=k;}});}
 // r5 C: sky + rail layer of the near-future town. 2-3 rooftop vertiports (dark pad, ring of warm pad lights) on the tallest PV towers,
 // eVTOL air taxis (pod + 4 rotor arms, rotors not spinning) flying slow fixed legs pad->pad (rise, cruise, descend, ~30 s a leg), a
 // delivery-drone corridor (small quads streaming one way, shrinking to 0 at the corridor ends), and an elevated light-rail line on
@@ -1058,7 +1549,7 @@ function propGeos(B){const T=B.T,fc=hex(PAL.foliage,1),tk=hex(PAL.timber,.6),t0=
 // Static people / shrubs / extra trees are MERGED into the foliage family (no extra draw); only movers are instanced.
 const PEOC=['#6E6A64','#4D5560','#7A6250','#5E6B5A','#8A8478','#3E4450','#9A7E62','#56606C','#7C5A5A','#5A6E78'],SKIN=hex('#B89A80',.9);
 const PEO={normaltech:{st:.95,walk:26,bench:.5,bot:5,drone:3,spd:.1},o1984:{st:.08,walk:3,bench:0,file:4,spd:.08},protector:{st:.5,walk:16,bench:.55,spd:.06},
- egalitarian:{st:.4,walk:18,bench:.6,spd:.08},zookeeper:{st:.5,walk:4,bench:.6,bot:6,spd:.05},descendants:{st:.16,walk:5,bench:.3,spd:.045}};
+ egalitarian:{st:.4,walk:18,bench:.6,spd:.08},zookeeper:{st:.5,walk:4,bench:.6,bot:6,spd:.05},descendants:{st:0,walk:0,bench:0,spd:.045}};
 // one tiny figure (~1.9 m): legs, torso (clothing colour), head; seat=1 -> seated (short legs); s = overall scale (children .7)
 function personAt(b,x,y,z,ry,c,seat,s){s=(s||1)*1.55;const lg=(seat?.03:.085)*s;box(b,x,y,z,.05*s,lg,.03*s,ry,tone(c,.5),null,false);   // B2 r5: 1.15 -> 1.55 (street-level readability)
  box(b,x,y+lg,z,.062*s,.068*s,.036*s,ry,c,null,false);box(b,x,y+lg+.068*s,z,.034*s,.036*s,.034*s,ry,SKIN);}
@@ -1228,7 +1719,7 @@ function seamSpires(B,S,mid){const T=B.T,L=B.L,sl=L.slots.seam;if(!sl||!L.spires
   for(let k=0;k<3;k++){const b=a+k*TAU/3,o=[Math.cos(b)*.15,Math.sin(b)*.15];box(S.building,x+o[0],y+.62,z+o[1],.025,(H-.6)*.55,.1,-b,tone(pc,.92));}
   if(out.length===3)box(S.light,x,y+H*.62,z,.03,.03,.03,0,em(B,PAL.cool,.6));
   farBox(B,'metal',x,y,z,.24,H,.24,0,pc);}
- for(let i=1;i<out.length;i++){const p=out[i-1],e=out[i],mx=(p[0]+e[0])/2,mz=(p[2]+e[2])/2,L2=Math.hypot(e[0]-p[0],e[2]-p[2]),ry=Math.atan2(e[0]-p[0],e[2]-p[2]);
+ for(let i=1;i<out.length;i++){const p=out[i-1],e=out[i];if(Math.hypot(p[0]-e[0],p[2]-e[2])>1.8)continue;const mx=(p[0]+e[0])/2,mz=(p[2]+e[2])/2,L2=Math.hypot(e[0]-p[0],e[2]-p[2]),ry=Math.atan2(e[0]-p[0],e[2]-p[2]);
   box(S.building,mx,T.yl(mx,mz)-.06,mz,.2,.22,L2-.5,ry,tone(pc,.78),null,tone(pc,.95));                   // low conduit hall between plinths
   if(mid)continue;B.solids.push({n:'conduit',x:mx,z:mz,w:.2,d:L2-.5,ry:ry});const h=Math.min(p[3],e[3])*.55;strut(S.building,[p[0],p[1]+h,p[2]],[e[0],e[1]+h*.9,e[2]],.03,pc);}}
 function r4Desc(B){const T=B.T,L=B.L,S=B.N,pl=L.slots.plaza,stn=hex(PAL.stone,T.A);seamSpires(B,S,false);if(!pl)return;
@@ -1237,13 +1728,34 @@ function r4Desc(B){const T=B.T,L=B.L,S=B.N,pl=L.slots.plaza,stn=hex(PAL.stone,T.
   box(S.building,x,y-.04,z,.26,.14,.26,a,tone(stn,.9),null,hex(PAL.soil,T.A));cyl(S.foliage,x,y+.1,z,.12,.04,.14,6,hex(PAL.foliage,1.2*T.A));}
  let best=null,bd=1e9;for(const l of L.lots){const d=Math.hypot(l.x-pl.x,l.z-pl.z)-l.r;if(d<bd&&l.w>.9){bd=d;best=l;}}
  if(best){const l=best,s=seat(T,rectPts(l.x,l.z,l.w,l.d,l.ry)),y0=s.hi+.05,at=(lx,lz)=>{const o=rotP(lx,lz,l.ry);return[l.x+o[0],l.z+o[1]];};
+  B._clock={x:l.x,z:l.z,y:y0+l.st*STOREY,a:l.ry};
+  // Clock over the civic portico. Its copper cap echoes the machine crowns.
+  const y=y0+l.st*STOREY,x=l.x,z=l.z,brick=hex('#995335',T.A),sand=hex('#E0BF8E',T.A),cap=hex('#386E6B',T.A);
+  box(S.building,x,y,z,.89,2.75,.89,l.ry,brick);
+  for(const h of [1.1,1.62,2.56,2.74])box(S.building,x,y+h,z,1.04,.086,1.04,l.ry,sand);
+  cyl(S.building,x,y+2.82,z,.77,.37,.47,8,cap,true);
+  cyl(S.building,x,y+3.28,z,.34,.34,.43,8,sand,true);
+  cyl(S.building,x,y+3.71,z,.45,.015,.87,8,cap,true);
+  for(let i=0;i<4;i++){
+   const a=l.ry+i*PI/2;
+   const p=rotP(0,.462,a);
+   townDial(B,S,x+p[0],y+2.13,z+p[1],a,.33,false);
+  }
+  clockHands(B);
   const f0=at(0,l.d/2),f1=at(0,-l.d/2),sd=Math.hypot(f0[0]-pl.x,f0[1]-pl.z)<Math.hypot(f1[0]-pl.x,f1[1]-pl.z)?1:-1;
   for(let i=0;i<4;i++){const p=at((i-1.5)*l.w*.22,sd*(l.d/2+.16));cyl(S.building,p[0],y0-.05,p[1],.035,.03,STOREY*1.5,6,tone(stn,1.15));}
   const e=at(0,sd*(l.d/2+.16));box(S.building,e[0],y0+STOREY*1.5-.05,e[1],l.w*.78,.08,.22,l.ry,tone(stn,1.1));const dl=at(0,sd*(l.d/2+.015));
   box(S.light,dl[0],y0,dl[1],.2,.26,.012,l.ry,em(B,PAL.warm,.8));addLight(B,e[0],y0+.3,e[1],PAL.warm,.4,1.8);}}
 function r4Specials(B){const id=B.T.id;if(id==='normaltech')r4Normal(B);else if(id==='o1984')r4O1984(B);else if(id==='protector')r4Protector(B);
  else if(id==='egalitarian')r4Egal(B);else if(id==='zookeeper')r4Zoo(B);else if(id==='descendants')r4Desc(B);}
-function r4Mid(B){if(B.T.id==='descendants')seamSpires(B,B.D,true);}
+function r4Mid(B){
+ if(B.T.id!=='descendants')return;
+ seamSpires(B,B.D,true);
+ if(!B._clock)return;
+ const {x,y,z,a}=B._clock,b=B.D.building;
+ box(b,x,y,z,.93,2.81,.93,a,hex('#995335',B.T.A));
+ cyl(b,x,y+2.81,z,.75,.05,1.77,6,hex('#386E6B',B.T.A),true);
+}
 // movers: walkers ping-pong along their path (no pop at the ends), drones circle slowly (period >= 45 s)
 function animWalk(B,im,list){return t=>{for(let i=0;i<list.length;i++){const c=list[i],P=c.path,L2=c.len*2;let d=((t*c.spd+c.off)%L2+L2)%L2,dir=1;if(d>c.len){d=L2-d;dir=-1;}
   const f=d/c.len*(c.n-1),k=Math.min(c.n-2,Math.floor(f)),u=f-k,j=k*3,dx=(P[j+3]-P[j])*dir,dz=(P[j+5]-P[j+2])*dir;
@@ -1295,7 +1807,8 @@ function mergeNearB(B){const W=B._W,I=B.inst,G=propGeos(B),add=m=>{if(m)W.inner.
  if(B.beams.length)safe('beams',()=>{const im=add(instMesh(B,'pt_beams',G.beam,B.M.beam,B.beams.map(o=>[o.x,o.y,o.z,1,1,1,o.ph,null])));im.renderOrder=5;im.receiveShadow=false;B.gBeam=G.beam;B.anims.push(animBeams(B,im));});
  if(B.moving.length)safe('moving cars',()=>{const im=add(instMesh(B,'pt_movers',G.car,B.M.metal,B.moving.map(c=>[c.path[0],c.path[1],c.path[2],1,1,1,0,c.col])));B.anims.push(animCars(B,im));});
  const G4=safe('r4 geos',()=>r4Geos(B));
- if(G4&&B.walkers.length)safe('walkers',()=>{const im=add(instMesh(B,'pt_walkers',G4.person,B.M.foliage,B.walkers.map(c=>[c.path[0],c.path[1],c.path[2],1,1,1,0,c.col])));B.anims.push(animWalk(B,im,B.walkers));});
+ if(G4&&B.walkers.length)safe('walkers',()=>{const im=add(instMesh(B,'pt_walkers',G4.person,B.M.foliage,B.walkers.map(c=>[c.path[0],c.path[1],c.path[2],1,1,1,0,c.col])));B.anims.push(animWalk(B,im,B.walkers));
+  if(B.T.id==='descendants')B.anims.push(t=>{im.count=Math.round(B.walkers.length*(1-descShift(B,t)));});});
  if(G4&&B.bots.length)safe('bots',()=>{const im=add(instMesh(B,'pt_bots',G4.bot,B.M.metal,B.bots.map(c=>[c.path[0],c.path[1],c.path[2],1,1,1,0,c.col])));B.anims.push(animWalk(B,im,B.bots));});
  if(G4&&B.drones.length)safe('drones',()=>{const im=add(instMesh(B,'pt_drones',G4.drone,B.M.metal,B.drones.map(o=>[o.cx,o.h,o.cz,1,1,1,0,null])));B.anims.push(animDrones(B,im));});
  for(const e of B.extra)W.inner.add(e);
