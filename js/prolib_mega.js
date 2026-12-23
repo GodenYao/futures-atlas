@@ -354,6 +354,7 @@ const result=Z.city(local,{...ctx,heightAt:terrain},'libertarian',E=>{
  const pearl=cv('#E2DAC0'),brassDeck=cv('#AE8158'),lagoon=cv('#14667A'),jade=cv('#3E6747');
  const oval=(mat,x,y,z,r,h,d,c,n=near?18:8)=>E.add(mat,E.G.cyl(n,1),x,y,z,r,h,d,0,0,0,c);
  const LX=[[-5.48,6.39,4.36,1.24],[-2.49,7.12,6.25,1.18],[-2.47,10.12,2.26,1.04],[3.55,5.44,1.51,.86]];
+ const terraceTrim=near?cv('#E2DAC0',.76):pearl; // local highlight control on stacked terraces
  for(const [x,z,h,r0] of LX){
   const y=H(x,z),floors=Math.round(h/.78);
   oval(W.ST,x,y-.12,z,r0+.12,.4,r0+.08,STN);
@@ -361,14 +362,14 @@ const result=Z.city(local,{...ctx,heightAt:terrain},'libertarian',E=>{
   const ribs=near?18:4;
   for(let j=0;j<ribs;j++){
    const a=TAU*j/ribs;
-   E.box(W.ME,x+r0*.68*Math.cos(a),y+.27,z+r0*.65*Math.sin(a),.046,h-.24,.045,0,j%3?brassDeck:pearl);
+   E.box(W.ME,x+r0*.68*Math.cos(a),y+.27,z+r0*.65*Math.sin(a),.046,h-.24,.045,0,j%3?brassDeck:terraceTrim);
   }
   for(let j=0;j<=floors;j++){
    if(!near&&j%2===1&&j<floors)continue;
    const t=j/floors,a=4.3*t,dy=y+.25+(h-.25)*t;
    const px=x+.18*Math.cos(a),pz=z+.17*Math.sin(a),r=r0*(.91+.12*Math.cos(6*t));
-   oval(W.ME,px,dy,pz,r,.139,r*.95,pearl);
-   if(near)oval(W.LT,px,dy-.031,pz,r*.985,.035,r*.937,[.42,.28,.125]);
+   oval(W.ME,px,dy,pz,r,.139,r*.95,terraceTrim);
+   if(near)oval(W.LT,px,dy-.031,pz,r*.985,.035,r*.937,[.315,.21,.094]);
    if(j===floors)oval(W.FO,px,dy+.139,pz,r*.89,.09,r*.84,jade);
    if(near)for(let l=0;l<6;l++){
     const theta=a+PI+l*.19;
@@ -376,7 +377,7 @@ const result=Z.city(local,{...ctx,heightAt:terrain},'libertarian',E=>{
    }
   }
   oval(W.B,x,y+h+.195,z,.5,.39,.48,lagoon);
-  oval(W.ME,x,y+h+.58,z,.69,.066,.65,pearl);
+  oval(W.ME,x,y+h+.58,z,.69,.066,.65,terraceTrim);
   if(near)for(let j=0;j<8;j++){
    const a=j*TAU/8;E.box(W.ME,x+.49*Math.sin(a),y+h+.16,z+.48*Math.cos(a),.041,.42,.04,a,brassDeck);
   }
