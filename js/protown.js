@@ -1079,22 +1079,32 @@ function shelter(B,S,mid,sl){
  swarm.name='pt_swarm';swarm.frustumCulled=false;extra.push(swarm);
  swarm.setColorAt(0,new H.Color(1,1,1));skin.setColorAt(0,new H.Color(1,1,1));
  const seeds=Array.from({length:112},(_,i)=>[hash2(i,4),hash2(i,9),hash2(i,17),hash2(i,31)]);
- function address(n){
-  const group=Math.floor(n/4),step=hash2(group+T.seed,44)>.5?1:3;
-  return (2+(n%4)*step+2*Math.floor(2*hash2(group+T.seed,17)))%4;
- }
+ // Start on the unobstructed civic tower. Alternate with the street-facing apartments.
  function mend(t){
-  const n=Math.floor(t/12),phase=T.site.rm?11:t-n*12,id=address(n);
-  const [x,w,f]=quaySites[id],top=T.yl(x,-5.08)+f*.61;
+  const n=Math.floor(t/12),phase=T.site.rm?11:t-n*12;
+  // Alternate the two visible tower faces with the unobstructed western street frontage.
+  const tower=n%2===0,group=Math.floor(n/4);
+  const west=tower&&n%4===2;
+  const id=tower?(west?3:2):((n%4===1?0:1)+Math.floor(2*hash2(group+T.seed,13)))%2;
+  const g=B.L.slots.green;
+  const [x,w,f]=tower?[g.x,1.35,9]:quaySites[id];
+  const z0=tower?g.z:-5.08,storey=tower?.52:.61;
+  const top=T.yl(x,z0)+f*storey;
   const side=hash2(n+T.seed,28)<.5?-1:1;
-  const floor=hash2(n+T.seed,6)<.5?1:2;
-  const cx=x+side*(w-.16)*.218,cy=top-.61*floor+.438;
-  const dx=-side*(w-.16)*.424,dy=floor===1?-.61:.61;
-  const face=-5.864;
-  Object.assign(skin.userData,{id,x,top,phase,cycle:n,floor,side});
+  const floor=tower?1+Math.floor(hash2(n+T.seed,6)*3):1;
+  const cx=x+side*(w-.16)*.218,cy=top-storey*floor+(tower?.285:.33);
+  const dx=-side*(w-.16)*.424,dy=-storey;
+  const face=z0+(tower?.68:.78);
+  Object.assign(skin.userData,{id,x,top,phase,cycle:n,floor,side,face,focus:cy+dy/2});
+  // Turn the local repair plane around the tower centre for its west wall.
+  for(const m of [skin,swarm]){
+   m.rotation.y=west?-PI/2:0;
+   if(west)m.position.set(x+z0,0,z0-x);else m.position.set(0,0,0);
+  }
+  if(west)Object.assign(skin.userData,{x:x-.68,face:z0});
   skin.count=0;swarm.count=0;
   function chip(u,v,width,height,angle,k){
-   o.position.set(u,v,face-.011-k*.0006);o.scale.set(width,height,.023);o.rotation.set(0,0,angle);
+   o.position.set(u,v,face+.011+k*.0006);o.scale.set(width,height,.023);o.rotation.set(0,0,angle);
    o.updateMatrix();const j=skin.count++;skin.setMatrixAt(j,o.matrix);
    skin.setColorAt(j,c.setRGB(.009+.035*k,.008+.019*k,.008+.01*k));
   }
@@ -1129,9 +1139,9 @@ function shelter(B,S,mid,sl){
    const radius=(.036+.246*d*d)*(1+1.32*(1-visibility));
    const u=cx+step*dx+(progress-.5)*.61+radius*Math.cos(ang);
    const v=cy+step*dy+radius*.8*Math.sin(ang);
-   const z=face-.056-h*.129-.23*Math.sin(PI*step);
+   const z=face+.062+h*.129+.23*Math.sin(PI*step);
    o.position.set(u,v,z);
-   const r=(.015+.029*a*a)*visibility;
+   const r=(.019+.035*a*a)*visibility;
    o.scale.setScalar(r);o.rotation.set(ang,ang*.42,0);o.updateMatrix();
    const k=swarm.count++;swarm.setMatrixAt(k,o.matrix);
    swarm.setColorAt(k,i%5===0?c.setRGB(1,.69,.19):c.setRGB(.12+.66*h,.78+.2*a,1));
