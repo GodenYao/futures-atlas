@@ -8,7 +8,7 @@
 //    orthogonal grid, mag-lev spine with pods. Centrepiece = Suspended Monolith in three gimbal rings over a ring basin.
 //  - Bloc B "horizontal ground" (warm sand, pale amber light): plinth decks, dome clusters, disc towers, lattice hangars on a
 //    radial plan around earthwork terraces. Centrepiece = Bound Sphere under coil tori and an open Faraday lattice.
-//  - Divide = trench along z with two buttressed walls, hex block fields, sensor masts, two severed bridge stubs (not meeting).
+//  - Divide = trench along z with two buttressed walls, parallel barriers, sensor masts, two severed bridge stubs (not meeting).
 // "Sunken" parts are built UPWARDS (the engine terrain would hide anything below heightAt): trench walls / pit rim / crater berms
 // rise above the ground and their floors sit on it, so they read as sunken between raised lips.
 // Describes, does not judge: same budget and care for both blocs, no text, no country names, no flag colours, no neon, uniform
@@ -265,13 +265,12 @@ function layB(T,L){const R=T.R,k=T.k,hw=T.hw,sg=hash2(T.seed*.37,9.1)<.5?-1:1,K=
  L.solids.push({n:'coreB',x:cx,z:cz,r:5.3*k},{n:'opsB',x:K.ops.x,z:K.ops.z,w:K.ops.w,d:K.ops.d,ry:K.ops.ry});
  L.labels.push({text:K.P.name,x:cx,z:cz});return K;}
 
-// ---- the divide: trench section, lip masts, hex block rows, the two severed stubs ----
+// ---- the divide: trench section, lip masts, parallel barriers, the two severed stubs ----
 function layDivide(T,L){const k=T.k,hw=T.hw,zs=[T.rb(PI/2),T.rb(-PI/2)],z0=-zs[1]*.9,z1=zs[0]*.9,zm=L.zm,M=L.maglev;L.zWall=[z0,z1];
  // floor |x|<fl at ground level; battered walls fl->top rising wallH; lip deck top->lip; backfill slope lip->out
  L.trench={z0,z1,fl:hw*.5,top:hw*.62,lip:hw*.86,out:hw*1.45,wallH:.7*k,butt:1.5*k,zm};   // r5x (vision: trench read as a raised wall): lower walls .95k -> .7k, gentler ground-toned backfill 1.2 -> 1.45 hw
  for(const s of[-1,1]){let i=0;for(let z=z0+.8*k;z<z1-.4*k;z+=4.8*k,i++){if(Math.abs(z-zm)<1.1*k)continue;
    L.masts.push({x:s*hw*.74,z:z+(s>0?1.6*k:0),s,h:(2.3+.5*hash2(i,s))*k,ph:hash2(s*3.1,i)*TAU});}}
- L.hexF={z0:z0+.5*k,z1:z1-.5*k,step:.62*k,r:.2*k,rows:3,gap:1.3*k};   // gap = clear floor under the stubs
  L.stubs=[{bloc:'A',kind:'maglev',z:zm,x0:-hw*1.22,x1:M.x1,y:M.y},{bloc:'B',kind:'aq',z:zm,x0:hw*1.2,x1:hw*.3,y:1.75*k}];}
 
 // ---- Bloc A lots: orthogonal grid aligned to the mag-lev axis; needles (+sky-bridges), capsule towers, slab / stack blocks ----
@@ -340,7 +339,7 @@ function layStreets(T,L){const k=T.k,A=L.blocs[0],B=L.blocs[1],G=A.grid,okA=(x,z
 // ---- layout driver (sliced): returns L = everything the emitters need, no geometry yet ----
 function* layoutGen(T){
  const L={blocs:[],lots:[],streets:[],ko:[],solids:[],trees:[],labels:[],aq:[],drones:[],masts:[],bridges:[],stubs:[],
-  maglev:null,trench:null,hexF:null,zWall:[0,0],zm:0,dbg:{cells:0,bd:0,ko:0}};
+  maglev:null,trench:null,zWall:[0,0],zm:0,dbg:{cells:0,bd:0,ko:0}};
  const KA=layA(T,L);yield 1;
  const KB=layB(T,L);yield 1;
  layDivide(T,L);yield 1;
@@ -387,7 +386,7 @@ function stubEnd(B,S,p,dx,w){const k=B.T.k,dk=hex(PAL.dark,B.T.A);
 function arcology(B,S,K,mid){const T=B.T,k=T.k,a=K.arc,P=K.P,n=a.tiers,th=a.h/n,rc=hex(P.roof,T.A),fc=hex(PAL.foliage,T.A),ic=glow(B,P.light,1.5),st=hex(PAL.steel,.6*T.A);
  let y=plinth(T,S,rectPts(a.x,a.z,a.w+.4*k,a.d+.4*k,0),.1*k,hex(PAL.concrete,.7*T.A));
  for(let i=0;i<n;i++){const f=1-i*.125,w=a.w*f,d=a.d*f,zc=a.z-K.sg*i*.1*k,pts=chamfPts(a.x,zc,w,d,0,.2*k),wc=hex(P.walls[i%4],T.A*(1-.03*i));
-  prism(S.building,pts,y,y+th,wc,rc);if(!mid||i%2===0)bands(B,S,pts,y-.04,2,i*17+3,mid,th*.45,mid?.11*k:.16*k);   // G1 r5 T: MID lit bands on every 2nd tier only, thinner (stacked bright tier outlines read as a wire cage at world zoom)
+  prism(S.building,pts,y,y+th,wc,rc);if(!mid)frontage(B,S,pts,y,2,th*.5,false,i*17+3,false);else if(i%2===0)bands(B,S,pts,y-.04,2,i*17+3,mid,th*.45,mid?.11*k:.16*k);   // G1 r5 T: MID lit bands on every 2nd tier only, thinner (stacked bright tier outlines read as a wire cage at world zoom)
   if(!mid){for(const sd of[-1,1]){box(S.foliage,a.x,y+th,zc+sd*(d/2-.09*k),w*.78,.06*k,.1*k,0,fc);box(S.light,a.x,y+th-.03*k,zc+sd*(d/2+.012*k),w*.6,.02*k,.012*k,0,ic,false);}
    for(const sd of[-1,1])for(let j=0;j<3;j++){const fz=zc+(j-1)*d*.28;fin(S.metal,a.x+sd*w/2,fz,a.x+sd*(w/2+.16*k),fz,y,y,th,th*.6,.03*k,st);}}
   y+=th;}
@@ -463,7 +462,7 @@ function hangar(B,S,l,mid){const T=B.T,k=T.k,P=BLOC.B,wc=hex(P.walls[l.seed%4],T
  for(const e of[-1,1]){const m=barPt(l.x,y0,l.z,0,0,ry,0,e*(l.w/2+.012*k));box(S.light,m[0],y0+.04*k,m[2],l.d*.5,l.h*.5,.01*k,ry,winCol(B,.7),false);}}
 function pad(B,S,l,mid){const T=B.T,k=T.k,P=BLOC.B,wc=hex(P.walls[l.seed%4],T.A),pts=chamfPts(l.x,l.z,l.w,l.d,l.ry,.14*k);
  const y0=plinth(T,S,rectPts(l.x,l.z,l.w+.35*k,l.d+.35*k,l.ry),l.plinth,hex(P.deck,T.A));
- prism(S.building,pts,y0,y0+l.st*ST,wc,hex(P.roof,T.A));bands(B,S,pts,y0,l.st,l.seed,mid);
+ prism(S.building,pts,y0,y0+l.st*ST,wc,hex(P.roof,T.A));if(mid)bands(B,S,pts,y0,l.st,l.seed,true);else frontage(B,S,pts,y0,l.st,ST,true,l.seed,false);
  if(l.court&&!mid){dome(S.building,l.x,y0+l.st*ST,l.z,l.d*.3,l.d*.22,2,8,tone(wc,1.08),.3);annulus(S.light,l.x,y0+l.st*ST+l.d*.2,l.z,0,l.d*.09,6,glow(B,P.light,1.7));}}
 function emitLot(B,l,S,mid){switch(l.kind){
  case'arcology':return arcology(B,S,B.L.blocs[0],mid);case'needle':return needle(B,S,l,mid);case'capsule':return capsule(B,S,l,mid);
@@ -482,10 +481,66 @@ function aqueduct(B,S,q,mid){const T=B.T,k=T.k,P=BLOC[q.bloc],p=aqPath(B,q),cc=m
   if(q.arch&&!mid&&i+2<p.length){const m=p[i+1],e=p[i+2];strut(S.building,[s[0],s[1]-.6*k,s[2]],[m[0],m[1]-.12*k,m[2]],.035*k,cc);strut(S.building,[e[0],e[1]-.6*k,e[2]],[m[0],m[1]-.12*k,m[2]],.035*k,cc);}}
  if(q.stub&&!mid)stubEnd(B,S,p[p.length-1],-1,q.w);}
 // controllers' ops structure outside the containment + the only link: a glazed bridge to the rim (no gate, no road)
+// Curtain-wall bays. Keep glass and structural fins in existing batches.
+function frontage(B,S,pts,y,n,rise,warm,seed,office){
+ const T=B.T,k=T.k,trim=hex(warm?'#C58A50':'#8199AC',T.A),shade=hex(warm?'#55332A':'#223143',T.A);
+ for(let f=0;f<pts.length;f++){
+  const [x,z]=pts[f],b=pts[(f+1)%pts.length],dx=b[0]-x,dz=b[1]-z,L=Math.hypot(dx,dz);
+  if(L<.39*k)continue;
+  const p=(u,v,h)=>[x+(dx*u-dz*v*k)/L,y+h,z+(dz*u+dx*v*k)/L];
+  const panel=(buf,u,w,v,h,H,col)=>quad(buf,p(u,v,h),p(u+w,v,h),p(u+w,v,h+H),p(u,v,h+H),col);
+  const count=Math.max(2,Math.round(L/((office?.235:.34)*k))),pitch=L/count,H=n*rise;
+  panel(S.building,0,L,.009,.04*rise,H-.08*rise,shade);
+  for(let j=0;j<=count;j++){
+   const u=j*pitch,post=j===0||j===count||j%3===0;
+   if(post){
+    const width=.052*k,depth=warm?.095:.079;
+    quad(S.metal,p(u-width/2,.01,0),p(u-width/2,depth,0),p(u-width/2,depth,H),p(u-width/2,.01,H),shade);
+    panel(S.metal,u-width/2,width,depth,0,H,trim);
+    quad(S.metal,p(u+width/2,depth,0),p(u+width/2,.01,0),p(u+width/2,.01,H),p(u+width/2,depth,H),shade);
+   }
+   if(j===count)break;
+   for(let i=0;i<n;i++){
+    const v=hash2(seed+f*13+j*.85,i*2.8+.31),on=v<B.lit*.72;
+    const glass=hex(warm?'#634843':'#294459',T.A*(.66+v*.65));
+    panel(on?S.light:S.building,u+.014*k,pitch-.028*k,.019,(i+.22)*rise,rise*.59,on?tone(winCol(B,hash2(j,seed+i)),.74):glass);
+    if(office&&v>.64)panel(S.metal,u+.014*k,pitch-.028*k,.024,(i+.64)*rise,.16*rise,trim);
+   }
+  }
+  for(let i=0;i<n;i++){
+   const h=(i+.86)*rise;
+   panel(S.metal,0,L,.069,h,.085*rise,trim);
+   quad(S.metal,p(0,.069,h),p(L,.069,h),p(L,0,h),p(0,0,h),shade);
+  }
+ }
+}
 function ops(B,S,K,mid){const T=B.T,k=T.k,o=K.ops,c=K.core,P=K.P,wc=hex(P.walls[1],T.A),rc=hex(P.roof,T.A),h=o.st*ST,pts=rectPts(o.x,o.z,o.w,o.d,o.ry);
  const y0=plinth(T,S,rectPts(o.x,o.z,o.w+.3*k,o.d+.3*k,o.ry),.1*k,hex(P.deck,T.A));
- prism(S.building,pts,y0,y0+h,wc,rc);bands(B,S,pts,y0,o.st,K.s*7+11,mid);
+ prism(S.building,pts,y0,y0+h,wc,rc);if(mid)bands(B,S,pts,y0,o.st,K.s*7+11,true);else frontage(B,S,pts,y0,o.st,ST,K.key==="B",K.s*7+11,true);
  const a=Math.atan2(o.z-c.z,o.x-c.x),rr=(K.key==='A'?3.14:3.6)*k,yb=y0+Math.min(h-.12*k,1.3*k),e=[c.x+Math.cos(a)*rr,yb,c.z+Math.sin(a)*rr];
+ if(!mid){
+  const x=o.x,z=o.z,edge=hex(K.key==='A'?'#8AA8BA':'#C4955D',T.A);
+  for(let i=0;i<o.st;i++)box(S.metal,x,y0+i*ST,z,o.w+.112*k,.047*k,o.d+.112*k,o.ry,edge);
+  box(S.metal,x,y0+h,z,o.w+.23*k,.11*k,o.d+.23*k,o.ry,edge);
+  box(S.building,x,y0+h+.11*k,z,o.w*.82,.35*k,o.d*.8,o.ry,rc);
+  box(S.light,x,y0+h+.25*k,z,o.w*.84,.087*k,o.d*.82,o.ry,glow(B,P.core,.86));
+  // Paired rooftop intake grilles with raised housings.
+  const dark=hex('#202934',T.A),roofY=y0+h+.46*k;
+  for(const side of [-1,1]){
+   const u=side*o.w*.19,cs=Math.cos(o.ry),sn=Math.sin(o.ry);
+   const intake=(v,base,w,height,d,col)=>box(S.metal,x+u*cs+v*sn,roofY+base*k,z-u*sn+v*cs,w*k,height*k,d*k,o.ry,col);
+   intake(0,0,.47,.089,.55,edge);
+   intake(0,.089,.408,.017,.49,dark);
+   for(let j=-3;j<=3;j++)intake(j*.067*k,.106,.398,.025,.028,edge);
+   const p=u=>[lerp(e[0],x,u)-Math.sin(a)*.18*k*side,yb+.18*k,lerp(e[2],z,u)+Math.cos(a)*.18*k*side];
+   strut(S.metal,p(0),p(1),.053*k,edge);
+   for(let j=0;j<7;j++){const q=p(j/7);strut(S.metal,q,[q[0],yb-.07*k,q[2]],.028*k,edge);}
+  }
+  for(let j=0;j<4;j++)B.dynP.push({t:tmpl(b=>box(b,0,0,0,.19*k,.133*k,.25*k,-a,glow(B,P.core,1.45))),pulse:true,at:(t,Q)=>{
+   const u=((t+(K.key==='A'?0:3.2))/6+1-j*.066)%1;
+   Q[0]=lerp(e[0],x,u);Q[1]=yb+.149*k;Q[2]=lerp(e[2],z,u);Q[4]=Math.min(1,8*u,6*(1-u));
+  }});
+ }
  beam3(S.building,[o.x,yb,o.z],e,.2*k,.16*k,tone(wc,.85),rc);box(S.building,e[0],T.yl(e[0],e[2])-.1,e[2],.14*k,yb-.1*k-T.yl(e[0],e[2])+.1,.14*k,0,tone(wc,.8));
  if(mid)return;
  beam3(S.light,[o.x,yb-.05*k,o.z],e,.22*k,.05*k,winCol(B,.5));
@@ -507,6 +562,17 @@ function mastA(B,S,K,ms,y,cor,mid){const T=B.T,k=T.k,m=K.mono,st=hex(PAL.steel,.
  // G1 r6 T: MID mast = one solid matte tapered pylon (no hairline cable; was metal .7 -> .2 + .045k cable = thin pale lines at world zoom)
  if(mid){loft(S.building,rectPts(ms.x,ms.z,1.0*k,1.0*k,-ms.a),ym,rectPts(ms.x,ms.z,.36*k,.36*k,-ms.a),ym+ms.h*.92,hex('#434A55',T.A),true);return;}
  strut(S.metal,[ms.x,ym+ms.h-.1*k,ms.z],[best[0],y+m.hang+m.h-m.bv,best[1]],.026*k,cab);
+ const alloy=hex('#8499A8',T.A);
+ for(let j=0;j<5;j++){
+  const h=ym+ms.h*(.13+j*.18);
+  box(S.metal,ms.x,h,ms.z,.69*k,.145*k,.69*k,-ms.a,alloy);
+  box(S.building,ms.x,h+.14*k,ms.z,.56*k,.29*k,.56*k,-ms.a,dk);
+ }
+ for(const sg of [-1,1]){
+  const x=ms.x+sg*.34*k*Math.sin(ms.a),z=ms.z-sg*.34*k*Math.cos(ms.a);
+  box(S.metal,x,ym+ms.h-.28*k,z,.8*k,.59*k,.16*k,-ms.a,alloy);
+  box(S.light,x,ym+ms.h+.31*k,z,.66*k,.055*k,.14*k,-ms.a,glow(B,K.P.core,.85));
+ }
  // heavy clamp mast: tapered solid spine + outer lattice, a clamp head with a dark yoke pointing at the monolith
  loft(S.building,rectPts(ms.x,ms.z,.42*k,.42*k,-ms.a),ym,rectPts(ms.x,ms.z,.16*k,.16*k,-ms.a),ym+ms.h,hex(PAL.dark,1.25*T.A),true);
  latticeMast(S,ms.x,ym+.1*k,ms.z,ms.h*.78,.62*k,.2*k,7,.035*k,st);
@@ -528,6 +594,24 @@ function* coreA(B,S,K,mid){const T=B.T,k=T.k,c=K.core,m=K.mono,cx=c.x,cz=c.z,se=
    fin(S.metal,cx+ca*F.r0,cz+sa*F.r0,cx+ca*F.r1,cz+sa*F.r1,y+.18*k,y+.58*k,F.h,F.h*.6,.035*k,st);}yield 1;}
  // the monolith (near: seams and rings live in the dynamic meshes; mid: static)
  bevBox(S.building,cx,y+m.hang,cz,m.w,m.h,m.d,m.ry,m.bv,hex(PAL.mono,mid?1.75:1),hex(PAL.mono,mid?2.0:1.3));   // G1 r5 T: MID body lifted from near-black slate (only its lit seams + thin rings read at world zoom = 'wireframe')
+ // Ceramic insulation and segmented heat exchangers between the original seams.
+ const cold=hex('#738D9F',T.A),dark=hex('#162431',T.A);
+ for(const f of [.06,.33,.65,.92]){
+  const h=y+m.hang+f*m.h;
+  bevBox(S.metal,cx,h,cz,m.w+.22*k,.112*k,m.d+.22*k,m.ry,m.bv,cold,dark);
+ }
+ if(!mid)for(let j=0;j<4;j++){
+  const a=m.ry+j*PI/2,w=j%2?m.d:m.w,d=(j%2?m.w:m.d)/2;
+  function face(u,v,h,l,b,t,col,target=S.metal){
+   box(target,cx+u*Math.cos(a)+v*Math.sin(a),h,cz+v*Math.cos(a)-u*Math.sin(a),l,b,t,a,col);
+  }
+  for(let sign of [-1,1])face(sign*(w*.5-.24*k),d+.035*k,y+m.hang+.22*k,.071*k,m.h-.44*k,.08*k,cold);
+  for(let i=0;i<16;i++){
+   const h=y+m.hang+(.095+i*.052)*m.h;
+   face(0,d+.029*k,h,w*.53,.209*k,.05*k,hex('#33495C',T.A));
+   face(0,d+.062*k,h+.039*k,w*.39,.059*k,.018*k,i%4===1?glow(B,K.P.core,.98):dark,i%4===1?S.light:S.metal);
+  }
+ }
  // G1 r5 T (vision r5: 'bluish wireframe / gyroscope structures look untextured' at world zoom): MID keeps ONE lit seam band (no corner
  // struts, no 3-band cage) and the gimbal rings are solid shaded bands (tube x1.3 -> x2.3, 3 -> 5 sides, 16 -> 24 segments)
  // G1 r6 T (vision r5 merge: gimbal complex still a thin pale-blue wireframe): MID = 2 of the 3 rings as thick matte slate bands
@@ -566,11 +650,26 @@ function* coreB(B,S,K,mid){const T=B.T,k=T.k,c=K.core,cx=c.x,cz=c.z,se=seatC(T,c
  geoShell(mid?S.building:S.metal,cx,y,cz,la.r,mid?2:la.nl,mid?6:la.ns,(mid?.12:.028)*k,mid?hex('#5A5650',T.A):st,0,PI/2*.8);
  if(!mid)torus(S.metal,[cx,y+.06*k,cz],AXY[0],AXY[1],la.r,.06*k,la.ns,3,dk);
  yield 1;
+ // Ribbed pressure shell anchored by eight split bronze shoes.
+ for(let j=0;j<8;j++){
+  const a=j*TAU/8,ca=Math.cos(a),sa=Math.sin(a),r=la.r+.08*k;
+  const pt=(i,d=0)=>[cx+r*Math.cos(i*.124)*ca-d*sa,y+r*Math.sin(i*.124),cz+r*Math.cos(i*.124)*sa+d*ca];
+  const copper=hex('#B0713C',T.A),trim=hex('#DFC392',T.A);
+  if(!mid)for(let i=0;i<10;i++){
+   for(const side of [-1,1])strut(S.metal,pt(i,.09*k*side),pt(i+1,.09*k*side),.052*k,copper);
+   strut(S.metal,pt(i,-.13*k),pt(i,.13*k),.044*k,trim);
+  }
+  const p=pt(1);
+  box(S.building,p[0],y,p[2],.61*k,1.39*k,.61*k,-a,dk);
+  for(const f of [.18,1.18])box(S.metal,p[0],y+f*k,p[2],.72*k,.11*k,.72*k,-a,copper);
+  box(S.light,p[0],y+1.32*k,p[2],.56*k,.085*k,.56*k,-a,glow(B,P.core,.87));
+ }
+ torus(S.metal,[cx,y+la.r*.96,cz],AXY[0],AXY[1],la.r*.34,.11*k,24,5,hex('#BA8547',T.A));
  // radial fin collar on the crater rim
  if(!mid){const F=K.fins;for(let i=0;i<F.n;i++){const a=(i+.5)*TAU/F.n,ca=Math.cos(a),sa=Math.sin(a),r1=F.r1+.4*k;
    fin(S.metal,cx+ca*F.r0,cz+sa*F.r0,cx+ca*r1,cz+sa*r1,y+te.h,y+te.h*.78,F.h,F.h*.3,.035*k,st);}yield 1;}}
 
-// ======================= the divide: trench walls, buttresses, sensor masts, hex block fields =======================
+// ======================= the divide: trench walls, buttresses, sensor masts, parallel barriers =======================
 function* divideGen(B,S,mid){const T=B.T,L=B.L,k=T.k,t=L.trench,cc=hex(PAL.concL,.8*T.A),cd=hex(PAL.concrete,.62*T.A),er=hex(PAL.earth,.9*T.A),st=hex(PAL.steel,.65*T.A),dk=hex(PAL.dark,T.A);
  const segL=(mid?3:1.5)*k,yt=(s,z)=>Math.max(T.yl(s*t.top,z)+.1*k,T.yl(s*t.out,z)+.04*k),DTR=hex('#22252E',T.A);   // r5x: '#2A2E38' -> '#22252E'; r6c: the terrain is carved under the divide (fa4_build ?g1encut) -> wall top = outer ground level (+.04k), never a raised berm
  // C1 r5: solid dark trench floor (building family, so the apron blend cannot wash it out) = the dark divide line at world zoom
@@ -594,14 +693,58 @@ function* divideGen(B,S,mid){const T=B.T,L=B.L,k=T.k,t=L.trench,cc=hex(PAL.concL
  let nl=0;for(const m of L.masts){const y=yt(m.s,m.z);
   if(mid){if((nl++)%2)continue;box(S.building,m.x,y,m.z,.18*k,m.h*.8,.18*k,0,tone(DTR,1.5));box(S.light,m.x,y+m.h*.8,m.z,.09*k,.09*k,.09*k,0,glow(B,PAL.beacon,.85));continue;}   // G1 r6 T: MID half the sensor masts, solid matte posts (were .07k metal needles + 1.7 beacons)
   else{latticeMast(S,m.x,y,m.z,m.h,.16*k,.03*k,3,.016*k,st,3);box(S.metal,m.x,y+m.h,m.z,.14*k,.1*k,.14*k,0,dk);if((nl++)%4===0)lightPt(B,m.x,y+m.h,m.z,PAL.beacon,.3,4*k);}
-  box(S.light,m.x,y+m.h+(mid?0:.1*k),m.z,.06*k,.06*k,.06*k,0,glow(B,PAL.beacon,1.7));if(!mid)yield 1;}
+  // Opposing cameras sweep the trench independently, pivoting above each mast.
+  cyl(S.metal,m.x,y+m.h+.065*k,m.z,.119*k,.093*k,.072*k,8,st,dk);
+  const lens=(a,r,d)=>[Math.cos(a)*r*k,Math.sin(a)*r*k,d*k];
+  const head=tmpl(b=>{
+   for(const side of [-1,1]){
+    for(let j=0;j<4;j++)box(b,side*.142*k,-.041*k,(-.18+j*.051)*k,.017*k,.103*k,.026*k,0,st,st);
+    box(b,side*.148*k,-.069*k,.095*k,.022*k,.147*k,.041*k,0,dk,dk);
+   }
+   for(let j=0;j<10;j++){
+    const a=TAU*j/10,b1=TAU*(j+1)/10;
+    quad(b,lens(a,.084,.299),lens(b1,.084,.299),lens(b1,.079,.369),lens(a,.079,.369),st);
+    quad(b,lens(a,.079,.369),lens(b1,.079,.369),lens(b1,.052,.369),lens(a,.052,.369),cc);
+   }
+   box(b,0,-.1*k,0,.28*k,.21*k,.52*k,0,cc,cc);
+   box(b,0,.11*k,.045*k,.32*k,.04*k,.61*k,0,st,cc);
+   box(b,0,-.089*k,.274*k,.23*k,.176*k,.05*k,0,dk,dk);
+  });
+  const turn=(t,Q)=>{
+   Q[0]=m.x;Q[1]=y+m.h+.22*k;Q[2]=m.z;
+   Q[3]=-m.s*PI/2+.88*Math.sin(t*TAU/9+m.ph);Q[5]=.19;
+  };
+  B.dynM.push({t:head,at:turn});
+  B.dynP.push({t:tmpl(b=>{
+   const red=glow(B,'#FF3322',1.65);
+   for(let j=0;j<10;j++)tri(b,[0,0,.37*k],lens(TAU*j/10,.052,.37),lens(TAU*(j+1)/10,.052,.37),red);
+   cyl(b,0,.15*k,0,.073*k,.064*k,.099*k,8,red,red);
+  }),pulse:true,at:(time,Q)=>{
+   turn(time,Q);Q[4]=.16+1.4*Math.pow(Math.max(0,Math.cos(time*TAU/2.25+m.s*PI/2)),6);
+  }});
+  yield 1;}
  if(mid)return;
- // hex block fields on the moat floor (clear under the severed stubs)
- const H=L.hexF,stp=H.step/Math.max(.6,T.q);let i=0;
- for(let z=H.z0;z<H.z1;z+=stp,i++){if(Math.abs(z-t.zm)<H.gap)continue;
-  for(let r=0;r<H.rows;r++){const x=(r-(H.rows-1)/2)*t.fl*.6,zz=z+(r&1)*stp*.5,y=T.yl(x,zz);
-   prism(S.building,polyPts(x,zz,H.r,6,0),y-.03,y+(.1+.08*hash2(i,r))*k,tone(DTR,1.1),tone(DTR,1.45));}
-  if(i%12===11)yield 1;}}
+ // Each bloc seals its own bank, including beneath the broken spans.
+ const concrete=hex('#807E79',T.A),paint=hex('#E0A443',T.A);
+ const rows=Math.ceil((t.z1-t.z0)/(1.86*k)),w=(t.z1-t.z0)/rows;
+ for(const side of [-1,1])for(let row=0;row<rows;row++){
+  const z=t.z0+(row+.5)*w,x=side*.59*t.fl,y=T.yl(x,z),h=y+.18*k,top=y+.58*k;
+  const base=rectPts(x,z,.42*k,w,0),neck=rectPts(x,z,.20*k,w,0);
+  prism(S.building,base,y-.06*k,y+.09*k,cd);
+  loft(S.building,base,y+.09*k,neck,h,concrete);
+  prism(S.building,neck,h,top,concrete,cc);
+  box(S.metal,x,top,z,.214*k,.033*k,w-.024*k,0,st,cc);
+  for(const sign of [-1,1]){
+   const point=(u,v)=>[x+sign*.104*k,h+v*k,z-u*sign*w*.68];
+   quad(S.metal,point(-.47,.045),point(.47,.045),point(.47,.285),point(-.47,.285),dk);
+   for(let j=0;j<5;j++){
+    const u=-.46+j*.18;
+    const stripe=(a,v)=>{const p=point(a,v);p[0]+=.005*sign*k;return p;};
+    quad(S.metal,stripe(u,.046),stripe(u+.09,.046),stripe(u+.18,.284),stripe(u+.09,.284),paint);
+   }
+  }
+  if(row%5===0)yield 1;
+ }}
 
 // ======================= ground: feathered two-tone underlay, trench floor, core pads, streets =======================
 function* groundGen(B,S,mid){const T=B.T,L=B.L,R=T.R,k=T.k,hw=T.hw,NR=mid?6:12,NS=mid?36:72,cA=hex(BLOC.A.ground,T.A),cB=hex(BLOC.B.ground,T.A),cS=hex(PAL.strip,T.A*.8);
@@ -653,6 +796,11 @@ function pathFn(pts){const c=[0];for(let i=1;i<pts.length;i++)c.push(c[i-1]+Math
   q[0]=a[0]+(e[0]-a[0])*k;q[1]=a[1]+(e[1]-a[1])*k;q[2]=a[2]+(e[2]-a[2])*k;q[3]=Math.atan2(-(e[2]-a[2]),e[0]-a[0]);}};}
 const pulse6=t=>.8+1.3*Math.exp(-2.2*(((t%6)+6)%6));   // slow pulse every 6 s
 function dynCoreA(B){const T=B.T,k=T.k,K=B.L.blocs[0],c=K.core,y=K.y||0,st=hex(PAL.steel,.75*T.A),dk=hex(PAL.dark,T.A),cy=y+K.mono.cy;
+ const m=K.mono;
+ B.dynP.push({t:tmpl(b=>prism(b,chamfPts(0,0,m.w+.19*k,m.d+.19*k,m.ry,m.bv),0,.145*k,glow(B,K.P.core,1.6),false)),pulse:true,at:(t,Q)=>{
+  const f=.5-.5*Math.cos(t*TAU/9);
+  Q[0]=c.x;Q[1]=y+m.hang+.19*k+(m.h-.53*k)*f;Q[2]=c.z;Q[4]=.82+.36*f;
+ }});
  for(const r of K.rings){const tp=tmpl(b=>{torus(b,[0,0,0],AXZ[0],AXZ[1],r.r,r.tube,28,4,i=>tone(st,i%7?1:.6));
    for(const sd of[-1,1]){if(r.ax)box(b,sd*r.r,-.09*k,0,.22*k,.18*k,.18*k,0,dk);else box(b,0,sd*r.r-.09*k,0,.18*k,.18*k,.18*k,0,dk);}});
   B.dynM.push({t:tp,at:(t,Q)=>{Q[0]=c.x;Q[1]=cy;Q[2]=c.z;ringPose(r,t,Q);}});}
