@@ -137,19 +137,116 @@ FA.PROREV={build(site,ctx){const PK=FA.PROCOTTAGE;if(!PK||typeof PK.build!=='fun
      PT.add(wood,PT.G.cyl(9,.92),x,y-.02,z,.34,.4,.34,0,0,0,[.44,.30,.08]);PT.add(wood,PT.G.cone(9),x,y+.36,z,.36,.36,.36,0,0,0,[.44,.30,.08]);}}
    if(f.t==='pasture'){const n=2+((hv*7)|0)%3;for(let s=0;s<n;s++){const x=cx+ux*(hash(s,i)*4-2)-uz*(hash(j,s)*.9-.45),z=cz+uz*(hash(s,i)*4-2)+ux*(hash(j,s)*.9-.45),y=H(x,z),ry=hash(x,s)*6.3;if(!onG(x,z))continue;
      PT.add(foli,PT.G.box(),x,y+.1,z,.26,.17,.15,0,ry,0,[.30,.29,.26]);PT.add(foli,PT.G.box(),x+Math.cos(ry)*.16,y+.16,z-Math.sin(ry)*.16,.09,.09,.08,0,ry,0,[.12,.11,.10]);}}}}
- // brook: dark water ribbon along riverX (pilot prostream stand-in), alpha fades at both ends; banks of reeds
- {const pos=[],col=[],idx=[],W=.46,N=60,z0=-FR*.98,z1=FR*.98,wc=lin('#16203A');
-  for(let s=0;s<=N;s++){const z=z0+(z1-z0)*s/N,x=riverX(z),u=s/N,al=Math.min(1,u/.14,(1-u)/.14),dz=(z1-z0)/N,dx=riverX(z+dz)-x,l=Math.hypot(dx,dz),nx=dz/l,nz=-dx/l,w=W*(1+.25*Math.sin(z*.4));
-   for(const sd of[-1,1]){const X=x+nx*w*sd,Z=z+nz*w*sd,h=Math.max(H(X,Z),H(x,z));const hc=H(0,0),cl=1-smooth(1.4,3,h-hc);pos.push(X,Math.min(h,H(x,z))+.07,Z);col.push(wc.r,wc.g,wc.b,al*cl*.92);}}
-  for(let s=0;s<N;s++){const a=s*2;idx.push(a,a+2,a+1,a+1,a+2,a+3);}
+ // Cross-sections follow the same stream centre as the bridge and wheel.
+ const foliage=mats.foliage||mats.building,wood=mats.wood||mats.building;
+ const bank=(z,side)=>.48+.085*Math.sin(z*1.52+side)+.09*Math.cos(z*.72)+.06*Math.sin(z*2.61-side)+.23*Math.exp(-Math.pow((z-2.5)/1.25,2));
+ const run=z=>riverX(z)+.27*Math.sin(z*.85+.15)*Math.min(1,Math.abs(z-2.5)*.55,Math.abs(z+7.5)*.55);
+ const flow=[],N=132;
+ {
+  const pos=[],col=[],idx=[],lanes=[-1.42,-1.08,-.93,-.65,-.29,.08,.43,.78,.98,1.19,1.48],n=lanes.length;
+  for(let i=0;i<=N;i++){
+   const z=FR*1.86*(i/N-.5),x=run(z),fade=Math.max(0,Math.min(1,i/17,(N-i)/17));
+   for(let j=0;j<n;j++){
+    const u=lanes[j],a=Math.abs(u),X=x+u*bank(z,Math.sign(u)),yy=H(X,z);
+    const h=a>1.3?.018:a>1?.103+.067*hash(i,j):.076;
+    const c=lin(a>1.3?'#718046':a>1?'#907855':a>.89?'#6B795A':a>.6?'#496D63':a>.3?'#305755':'#213F42');
+    c.multiplyScalar(.89+.21*hash(i>>1,j));
+    pos.push(X,yy+h,z);col.push(c.r,c.g,c.b,fade*(a>1.3?.1:.98));
+    if(a<.8)flow.push([i*n+j,c.r,c.g,c.b,z,u]);
+    if(i&&j){const k=i*n+j;idx.push(k-n-1,k-1,k,k-n-1,k,k-n);}
+   }
+   if(Math.abs(z)>FR*.73||Math.abs(z-2.5)<1.45||Math.abs(z+7.5)<.7)continue;
+   for(const side of [-1,1]){
+    const X=x+side*bank(z,side)*(1.04+.35*hash(i,7+side)),y=H(X,z);
+    if(hash(i,side)>.56){
+     const r=.06+.13*hash(i,side+3);
+     PT.add(wood,PT.G.ico(0),X,y+.105,z,r,r*.7,r*1.35,.2,i,0,[.27,.245,.19]);
+    }else if(hash(i,side+5)>.42){
+     for(let k=-1;k<=1;k++)PT.add(foliage,PT.G.cone(4),X+k*.054,y+.088,z,.045,.2+.22*hash(i,k),.041,k*.34,0,k*.22,[.22,.31,.075]);
+    }
+   }
+  }
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,4));g.setIndex(idx);g.computeVertexNormals();
-  const wm=new THREE.MeshStandardMaterial({vertexColors:true,transparent:true,depthWrite:false,roughness:.5,metalness:0,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});wm.name='rv_water';
-  const m=new THREE.Mesh(g,wm);m.name='rv_brook';m.renderOrder=2;near.add(m);}
+  const wm=new THREE.MeshStandardMaterial({vertexColors:true,transparent:true,depthWrite:false,roughness:.48,side:THREE.DoubleSide});wm.name='rv_water';
+  const brook=new THREE.Mesh(g,wm);brook.name='rv_brook';brook.renderOrder=2;near.add(brook);
+  let last=-1;
+  anims.push(t=>{
+   const frame=site.rm?0:Math.floor(t*18);if(frame===last)return;last=frame;
+   const attr=g.attributes.color;
+   for(const [k,r,v,b,z,u] of flow){
+    const crest=Math.max(0,Math.cos(z*4.6+u*1.6-frame*.18+Math.sin(z*1.4+u)))**8;
+    const shine=crest*(.036+.12*Math.exp(-((z-3)**2)))*(.6+.4*Math.sin(u*7+z*3));
+    attr.setXYZ(k,r+shine*.68,v+shine,b+shine);
+   }
+   attr.needsUpdate=true;
+  });
+ }
+ // Small open market around the well.
+ const oak=[.18,.085,.036],linen=[.76,.62,.39],rust=[.53,.098,.037],sage=[.075,.25,.2];
+ function market(x,z,a,c){
+  const y=H(x,z),co=Math.cos(a),si=Math.sin(a);
+  function board(u,h,v,w,d,l,col,tilt=0){
+   PT.add(wood,PT.G.box(),x+u*co+v*si,y+h,z+v*co-u*si,w,d,l,tilt,a,0,col);
+  }
+  for(const u of [-.73,.73])for(const v of [-.34,.34])board(u,0,v,.052,1.03,.052,oak);
+  for(let k=-3;k<=3;k++)for(const s of [-1,1])board(k*.24,1.087,s*.222,.24,.029,.535,k%2?c:linen,s*.35);
+  board(0,.95,.465,1.68,.073,.042,c);
+  board(0,.26,.22,1.54,.105,.49,oak);
+  for(let j=-1;j<=1;j++){
+   board(j*.46,.365,.22,.416,.073,.364,[.36,.193,.082]);
+   for(let k=0;k<6;k++){
+    const u=j*.46+(k%3-1)*.115,v=.155+.136*(k>>1);
+    PT.add(wood,PT.G.ico(0),x+u*co+v*si,y+.46,z+v*co-u*si,.075,.082,.074,0,k,0,[rust,[.62,.36,.063],[.205,.37,.062]][j+1]);
+   }
+  }
+ }
+ market(-1.84,-1.15,.94,rust);market(.6,-2.08,-.24,sage);market(-1.17,1.95,2.61,[.54,.31,.07]);
+ function villager(x,z,j){
+  const y=H(x,z),cloth=[sage,rust,linen,[.146,.186,.28]][j%4],skin=[.56,.31,.16];
+  for(const s of [-1,1]){
+   PT.add(wood,PT.G.cyl(5,.9),x+s*.048,y,z,.037,.224,.039,0,0,s*.085,oak);
+   PT.add(wood,PT.G.cyl(5,1.15),x+s*.104,y+.23,z+.03,.033,.154,.032,-.45,0,s*.21,cloth);
+  }
+  PT.add(wood,PT.G.cyl(7,.78),x,y+.157,z,.112,.245,.094,0,0,0,cloth);
+  PT.add(wood,PT.G.ico(0),x,y+.473,z,.082,.099,.082,0,j,.12,skin);
+  PT.add(wood,PT.G.cyl(8,.94),x,y+.508,z,.116,.022,.116,0,0,.08,linen);
+  PT.add(wood,PT.G.cyl(7,.69),x,y+.524,z,.076,.056,.076,0,0,.08,linen);
+ }
+ [[-2.03,-1.34],[-1,-.86],[-1.39,-.37],[.52,-2.35],[.24,-1.14],[1.02,-1.26],[-1.32,2.16],[-.48,1.32],[-1.14,1.06],[1.56,2.09],[1.32,2.62]].forEach(([x,z],i)=>villager(x,z,i));
+ // Free-ranging hens in the open patch between the market and the fire.
+ {
+  const flock=new THREE.InstancedMesh(PT.G.ico(0).clone(),new THREE.MeshStandardMaterial({roughness:.95}),24);
+  flock.name='rv_hens';flock.frustumCulled=false;near.add(flock);
+  const m=new THREE.Object3D(),c=new THREE.Color();
+  anims.push(t=>{
+   t=site.rm?1.2:t;
+   flock.count=0;
+   for(let i=0;i<4;i++){
+    const a=t*Math.PI/12+i*1.57,walk=a-.29*Math.sin(3*a),x=1.65+(.44+.145*i)*Math.cos(walk),z=.48+(.36+.092*i)*Math.sin(walk),y=H(x,z)+.04;
+    const dip=Math.max(0,Math.cos(3*a))**3*(.6+.4*Math.cos(12*a)),coat=[linen,oak,rust,linen][i];
+    function part(u,h,v,rx,ry,rz,col,angle){
+     m.position.set(x+u*Math.cos(walk)-v*Math.sin(walk),y+h,z+u*Math.sin(walk)+v*Math.cos(walk));
+     m.rotation.set(angle,-walk,0,'YXZ');m.scale.set(rx,ry,rz);m.updateMatrix();
+     const j=flock.count++;flock.setMatrixAt(j,m.matrix);flock.setColorAt(j,c.setRGB(...col));
+    }
+    part(0,.134,0,.093,.119,.154,coat,0);
+    part(0,.19,-.113,.053,.052,.117,oak,.79);
+    part(0,.212-.124*dip,.119+.064*dip,.059,.086,.062,coat,.38+dip);
+    part(0,.294-.15*dip,.135+.074*dip,.027,.036,.045,rust,0);
+    for(const side of [-1,1])part(.034*side,.054,.019*side*Math.sin(15*a),.014,.06,.014,[.53,.29,.071],0);
+   }
+   flock.instanceMatrix.needsUpdate=true;flock.instanceColor.needsUpdate=true;
+  });
+ }
  const pst=PT.flush(near,'rv_parts');
  // glow + smoke draws (shared by both tiers through the clone; additive / alpha, not graded)
  const gp=glowPoints(glows,near,TU,ctx,scl,.9,150),sp=smokePoints(smokes,near,TU,ctx,scl,{k:.26,rise:2.6});
  // mark the pilot movers for the MID mirror (pk_wheelG / pk_sailsG end in 'G')
  const T=cloneTier(near,'reversion_mid',/^pk_oak$/);   // MID: the oak frame strips (22k tris) are sub-pixel at world zoom
+ const hens=near.getObjectByName('rv_hens'),midHens=T.mid.getObjectByName('rv_hens');
+ if(midHens){midHens.instanceMatrix=hens.instanceMatrix;midHens.instanceColor=hens.instanceColor;}
+ const midBrook=T.mid.getObjectByName('rv_brook');
+ if(midBrook)midBrook.geometry.setAttribute('color',near.getObjectByName('rv_brook').geometry.attributes.color);
  let tl=null;const r={near,mid:T.mid,TU,
   anim(t){const dt=tl==null?0:Math.max(0,Math.min(.2,t-tl));tl=t;TU.uT.value=t;for(const f of anims)f(t,dt);T.mirror();if(gp)gp.sync();if(sp)sp.sync();}};
  let tris=0,draws=0;near.traverse(m=>{if((m.isMesh||m.isPoints)&&m.geometry){draws++;const g=m.geometry,c=g.index?g.index.count/3:g.attributes.position.count/3;tris+=m.isPoints?0:c;}});
