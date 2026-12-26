@@ -47,6 +47,11 @@ FA.PROBENE={build(site,ctx){const Z=FA.G1Z,k=FA.G1KIT;if(!Z||!k)throw new Error(
  const C={stone:cv('#A8A398'),stoneD:cv('#97928A'),cer:cv('#B6B3AC'),dome:cv('#8A96A0'),glass:cv('#2E3844'),slate:cv('#55575F'),
   water:cv('#4A6476'),pool:cv('#4C8290'),lawn:cv('#3E5232'),hedge:cv('#33452C'),pine:cv('#2C4030'),trunk:cv('#3A2E26'),metal:cv('#6A707A'),
   mastH:cv('#4E545E'),bronze:cv('#7A6A52'),pave:cv('#9A958A')};
+ const brass=cv('#C99456'),jade=cv('#337879'),ink=cv('#23364B'),milk=cv('#E9DABC');
+ const rod=(p,q,d,c,mat=M.ME)=>{
+  const dx=q[0]-p[0],dy=q[1]-p[1],dz=q[2]-p[2],h=Math.hypot(dx,dz);
+  E.add(mat,G.box(),...p,d,Math.hypot(h,dy),d,Math.atan2(h,dy),Math.atan2(dx,dz),0,c);
+ };
  const LINE=[.17,.23,.29],WARMW=[.44,.39,.31];
  // ---- small helpers ----
  const strip=(mat,a,r0,r1,off,w,h,c,lvl,seg)=>{const ca=Math.cos(a),sa=Math.sin(a),n=Math.max(1,Math.ceil((r1-r0)/(seg||1.4))),L=(r1-r0)/n;
@@ -73,8 +78,27 @@ FA.PROBENE={build(site,ctx){const Z=FA.G1Z,k=FA.G1KIT;if(!Z||!k)throw new Error(
    E.add(M.LT,OCT(1),0,yy+h+.11,0,rT*.95,.022,rT*.95,0,0,0,[.22,.28,.34]);   // thin cool step line
    if(i>0){const ap=Math.cos(Math.PI/8),tl=Math.atan((r0-rT)*ap/h);for(let q=0;q<8;q++){if(!N&&q%2)continue;const th=(q+.5)*Math.PI/4,f=.18/h,rf=(r0+(rT-r0)*f)*ap+.012;
     E.add(M.LT,G.box(),Math.sin(th)*rf,yy+.18,Math.cos(th)*rf,.04,(h-.36)/Math.cos(tl),.02,-tl,th,0,LINE);}}   // vertical cool seams on the facets
+   // One recessed glazed panel per sector on each octagonal tier.
+   for(let j=0;j<8;j++){
+    const a=(j+.5)*TAU/8,pt=(f,u)=>{const r=(r0+(rT-r0)*f)*.924+.016;
+     return [Math.sin(a)*r+u*Math.cos(a),yy+h*f,Math.cos(a)*r-u*Math.sin(a)];};
+    if(i){
+     const tilt=-Math.atan((r0-rT)*.924/h);
+     E.add(M.ME,G.box(),...pt(.09,0),r0*.39,h*.84,.028,tilt,a,0,ink);
+     for(const side of [-1,1])rod(pt(.03,side*r0*.24),pt(.99,side*r0*.24),.055,brass);
+     if(N)for(let n=0;n<4;n++){
+      const p=pt(.18+n*.17,0);p[0]+=.023*Math.sin(a);p[2]+=.023*Math.cos(a);
+      E.box(M.LT,...p,r0*.31,.031,.018,a,n===2?[.58,.76,.84]:LINE);
+     }
+    }
+   }
+   E.add(M.ME,OCT(1),0,yy+h-.05,0,rT*1.032,.054,rT*1.032,0,0,0,brass);
    yy+=h+.13;});
   E.add(M.ST,OCT(.03),0,yy,0,.6,1.25,.6,0,0,0,cv('#BAB7B0'));   // spire
+  if(N)for(let j=0;j<8;j++){
+   const a=j*TAU/8;
+   rod([.61*Math.sin(a),yy,.61*Math.cos(a)],[0,yy+1.28,0],.04,brass);
+  }
   E.glow(0,yy+1.3,0,.42,'#A9B8C6',.26,[.25,9,0,0]);E.anchors.core={x:0,y:yy+1.3,z:0};
   // eight slim masts on the pool coping (at the sector mid-angles, off the boulevards)
   S.forEach((s,i)=>mast(Math.cos(s.am)*3.3,Math.sin(s.am)*3.3,1.9,i*.8));
@@ -84,12 +108,28 @@ FA.PROBENE={build(site,ctx){const Z=FA.G1Z,k=FA.G1KIT;if(!Z||!k)throw new Error(
  arcSeg(M.ST,3.86,0,TAU,.62,.11,C.pave,0,1.0);arcSeg(M.LT,3.86,0,TAU,.03,.125,LINE,1,1.0);
  for(let i=0;i<32;i++){const a=(i+.5)/32*TAU;lamp(Math.cos(a)*4.27,Math.sin(a)*4.27,'#CBCBC6',.22);}
  const nearBv=(a,rr,m)=>BV.some(b=>Math.abs(wr2(a-b))*rr<m);
- for(let i=0;i<48;i++){const a=(i+.5)/48*TAU;if(nearBv(a,4.85,.75))continue;tree(Math.cos(a)*4.85,Math.sin(a)*4.85,.8);}
+ for(let i=0;i<48;i++){const a=(i+.5)/48*TAU;if(nearBv(a,4.85,.75)||S.some(s=>Math.abs(wr2(a-s.am))*4.85<.63))continue;tree(Math.cos(a)*4.85,Math.sin(a)*4.85,.8);}
  for(const s of S){const g0=s.a0+.95/5.55,g1=s.a0+s.span-.95/5.55,gm=s.am,gw=.62/5.55;arcSeg(M.FO,5.55,g0,gm-gw,.16,.22,C.hedge,0,.7);arcSeg(M.FO,5.55,gm+gw,g1,.16,.22,C.hedge,0,.7);
-  // soft gate: two slim ceramic pylons + a thin lintel with a cool line
-  const g=at(s,5.55,0);for(const sg of[-1,1]){const p=E.L2W(g.x,g.z,g.ry,0,sg*.5);E.box(M.ST,p[0],H(p[0],p[1])-.04,p[1],.16,.86,.16,g.ry,C.cer);}
-  E.box(M.ST,g.x,H(g.x,g.z)+.8,g.z,.16,.12,1.16,g.ry,C.cer);E.box(M.LT,g.x,H(g.x,g.z)+.77,g.z,.05,.03,.84,g.ry,LINE,1);
+  strip(M.ST,s.am,4.12,5.65,0,.61,.111,C.pave);
+  const g=at(s,5.55,0),y=H(g.x,g.z);
+  for(const side of [-1,1]){
+   const [x,z]=E.L2W(g.x,g.z,g.ry,0,side*.655);
+   E.box(M.ST,x,y-.03,z,.42,1.18,.23,g.ry,milk);
+   E.box(M.ME,x,y+.15,z,.44,.76,.137,g.ry,ink);
+   E.box(M.ME,x,y+1.02,z,.47,.095,.29,g.ry,brass);
   }
+  E.box(M.ME,g.x,y+1.11,g.z,.46,.127,1.68,g.ry,ink);
+  E.box(M.ME,g.x,y+1.248,g.z,.21,.084,1.47,g.ry,brass);
+  if(N)for(const side of [-1,1]){
+   for(const v of [-.23,.23]){
+    const p=E.L2W(g.x,g.z,g.ry,v,side*.655);
+    E.box(M.ME,p[0],y+.15,p[1],.037,.86,.05,g.ry,brass);
+   }
+   const [x,z]=E.L2W(g.x,g.z,g.ry,side*.236,0);
+   E.box(M.LT,x,y+1.124,z,.034,.078,1.53,g.ry,LINE);
+  }
+  E.box(M.ST,g.x,y+1.39,g.z,.54,.075,1.77,g.ry,milk);
+ }
  // ======================= radial boulevards: paving, light line, canal, clipped tree row, lamps, masts, movers =======================
  const BVE=[];for(let i=0;i<BV.length;i++){const a=BV[i],rE=i===0?R*.9:R*.8;BVE.push(rE);
   strip(M.ST,a,4.17,rE,0,.68,.11,C.pave);strip(M.LT,a,3.0,rE,0,.035,.125,LINE,1);   // the light line starts at the pool coping (core -> all sectors)
@@ -103,28 +143,91 @@ FA.PROBENE={build(site,ctx){const Z=FA.G1Z,k=FA.G1KIT;if(!Z||!k)throw new Error(
  // short pale spine path from every gate into its sector
  const SPN={knowledge:7.4,art:6.7,hedonic:6.2,virtual:11.4,prison:9.6,wildlife:6.0,traditional:6.0,pious:7.1};
  for(const s of S)strip(M.ST,s.am,5.6,SPN[s.id],0,.24,.105,C.pave);
+ // One dispatch every ten seconds. Reverse the next journey. The prison has no commuter service.
+ const clock=t=>site.rm?4.65:t,cycle=t=>clock(t)%10;
+ const ease=u=>{u=Math.min(1,Math.max(0,u));return u*u*(3-2*u)};
+ const doors=t=>ease((cycle(t)-3.1)/.9)-ease((cycle(t)-6.9)/.9);
+ const routes=S.filter(s=>s.id!=='prison');
+ const anim=(name,mat,col,n,fn)=>{
+  const m=E.movers(mat,1,1,1,col,n,fn,0);if(m)m.name=name;
+ };
+ const coreBase=E.lowY(0,0,4,4);
+ // Light descends the fixed tower ribs, ripples across the pool and reaches all eight checkpoints.
+ anim('dispatch',M.LT,[.24,.88,1],8*5+48+8*7,(i,t,o)=>{
+  const p=cycle(t);
+  if(i<40){
+   const j=i%8,a=(j+.5)*TAU/8,q=((p>7?10-p:p)-.09*Math.floor(i/8))/1.55;
+   const h=4.56-4.12*Math.max(0,Math.min(1,q)),r=.63+(4.56-h)*.182;
+   o.position.set(r*Math.sin(a),coreBase+h,r*Math.cos(a));o.rotation.y=a;
+   o.scale.set(r*.75,.092,.135).multiplyScalar(q<0||q>1?.001:1-.14*Math.floor(i/8));
+  }else if(i<88){
+   const a=i*TAU/48,q=((p>7?10-p:p)-1.46)/1.05,r=1.52+1.39*ease(q);
+   o.rotation.y=-a;o.position.set(r*Math.cos(a),coreBase+.116,r*Math.sin(a));
+   o.scale.set(.132,.045,r*.135).multiplyScalar(q<0||q>1?.001:1);
+  }else{
+   const j=i-88,s=S[Math.floor(j/7)],q=(p-2.3-.056*(j%7))/1.24,r=2.9+2.61*ease(q);
+   const{x,z,ry}=at(s,r,0);o.position.set(x,H(x,z)+.19,z);o.rotation.y=ry;
+   o.scale.set(.36,.079,.135).multiplyScalar(q<0||q>1?.001:1-.09*(j%7));
+  }
+ });
+ anim('gate_wings',M.ME,cv('#22706E'),16,(i,t,o)=>{
+  const s=S[i>>1],side=i%2?1:-1,open=s.id==='prison'?0:doors(t);
+  const x=at(s,5.55,0),p=E.L2W(x.x,x.z,x.ry,0,side*(.224+.41*open));
+  o.position.set(p[0],H(...p)+.47,p[1]);o.rotation.y=x.ry;o.scale.set(.086,.73,.436);
+ });
+ anim('clearance',M.LT,[1,.55,.135],8,(i,t,o)=>{
+  const s=S[i],g=at(s,5.55,0);o.rotation.y=g.ry;
+  o.position.set(g.x,H(g.x,g.z)+1.26,g.z);o.scale.set(.24,.12,s.id==='prison'?.08:.14+1.36*doors(t));
+ });
+ const service=(i,t,o,roof)=>{
+  const s=routes[i],p=cycle(t),q=ease((p-3.88)/3.08),dest=Math.min(SPN[s.id]-.12,6.52);
+  const r=4.43+(dest-4.43)*(clock(t)%20<10?q:1-q);
+  const g=at(s,r,0);o.position.set(g.x,H(g.x,g.z)+(roof?.418:.268),g.z);o.rotation.y=g.ry;
+  o.scale.set(...(roof?[.399,.134,.284]:[.54,.19,.319]));
+ };
+ anim('shuttles',M.ST,cv('#F3C881'),7,(i,t,o)=>service(i,t,o,false));
+ anim('shuttle_glazing',M.ME,cv('#274052'),7,(i,t,o)=>service(i,t,o,true));
  const NB={};
  // ======================= knowledge: domed library + campus quad =======================
  {const s=SI.knowledge,L=at(s,8.9,0),y=E.lowY(L.x,L.z,2.6,2.6)-.08,nd=N?28:16;
   if(free(L.x,L.z,1.6)){E.add(M.ST,DISC(nd),L.x,y,L.z,1.12,.92,1.12,0,0,0,C.stoneD);
    const nc=N?16:8;for(let q=0;q<nc;q++){const t=q/nc*TAU;E.box(M.ST,L.x+Math.cos(t)*1.32,y,L.z+Math.sin(t)*1.32,.09,.86,.09,-t,C.cer);}   // peristyle
    E.add(M.ST,DISC(nd),L.x,y+.86,L.z,1.42,.1,1.42,0,0,0,C.stone);E.add(M.ST,DISC(nd),L.x,y+.96,L.z,1.0,.28,1.0,0,0,0,C.stoneD);
-   E.add(M.RF,HEMI(N?24:12,N?9:5),L.x,y+1.22,L.z,.98,.82,.98,0,0,0,C.dome);
+   E.add(M.RF,HEMI(N?24:12,N?9:5),L.x,y+1.22,L.z,.98,.82,.98,0,0,0,jade);
    E.add(M.ST,DISC(8),L.x,y+2.0,L.z,.13,.24,.13,0,0,0,C.cer);E.add(M.ST,G.cone(8),L.x,y+2.24,L.z,.15,.16,.15,0,0,0,C.slate);
    E.box(M.LT,L.x,y+.42,L.z,2.36,.05,2.36,0,WARMW,1);   // (hidden inside the peristyle except between the columns)
    // portico facing the core
    for(const lz of[-.45,-.15,.15,.45]){const p=E.L2W(L.x,L.z,L.ry,-1.72,lz);E.box(M.ST,p[0],y,p[1],.09,.84,.09,L.ry,C.cer);}
    {const p=E.L2W(L.x,L.z,L.ry,-1.6,0);E.box(M.ST,p[0],y+.84,p[1],.5,.08,1.16,L.ry,C.stone);E.add(M.ST,E.prism(),p[0],y+.92,p[1],.5,.26,1.16,0,L.ry+Math.PI/2,0,C.stone);
     win(p[0],y+.4,p[1],'#D5C6A8',.26,.4);}
+   if(N)for(let i=0;i<16;i++){
+    const a=i*TAU/16;
+    const pt=k=>[L.x+Math.sin(a)*Math.cos(k*TAU/32),y+1.22+.84*Math.sin(k*TAU/32),L.z+Math.cos(a)*Math.cos(k*TAU/32)];
+    for(let j=0;j<8;j++)rod(pt(j),pt(j+1),.034,brass);
+    E.box(M.ME,L.x+.99*Math.sin(a),y+.97,L.z+.99*Math.cos(a),.22,.205,.047,a,ink);
+   }
+   for(let j=0;j<12;j++){
+    const a=j*TAU/12;
+    rod([L.x+.41*Math.cos(a),y+2,L.z+.41*Math.sin(a)],[L.x+.22*Math.cos(a),y+2.47,L.z+.22*Math.sin(a)],.047,brass);
+   }
+   E.add(M.ST,DISC(12),L.x,y+2.4,L.z,.32,.089,.32,0,0,0,milk);
+   E.add(M.RF,HEMI(12,5),L.x,y+2.48,L.z,.285,.31,.285,0,0,0,jade);
    NB.knowledge=1;}
   for(const f of[-.82,.82])for(const rr of[6.25,7.6,8.95,10.3]){const h=at(s,rr,f);if(!free(h.x,h.z,.8))continue;const hy=E.lowY(h.x,h.z,1.2,.7)-.08;
    E.box(M.B,h.x,hy,h.z,1.15,.8,.62,h.ry,jc(C.stone,h.x,h.z,.03));E.bands(h.x,hy,h.z,1.15,.62,h.ry,.8,.32,WARMW,.8);E.box(M.ME,h.x,hy+.8,h.z,1.2,.06,.67,h.ry,cv('#5C6068'));
    if(hash(h.x,h.z)<.5)win(h.x,hy+.4,h.z);NB.knowledge++;}
-  for(const f of[-.5,.5]){const p=at(s,11.2,f);if(!free(p.x,p.z,.6))continue;const py=E.lowY(p.x,p.z,.8,.8)-.08;E.box(M.ST,p.x,py,p.z,.8,.55,.8,p.ry,C.stoneD);E.add(M.RF,HEMI(N?16:8,N?6:3),p.x,py+.55,p.z,.4,.32,.4,0,0,0,C.dome);NB.knowledge++;}
+  for(const f of[-.5,.5]){const p=at(s,11.2,f);if(!free(p.x,p.z,.6))continue;const py=E.lowY(p.x,p.z,.8,.8)-.08;E.box(M.ST,p.x,py,p.z,.8,.55,.8,p.ry,C.stoneD);E.add(M.RF,HEMI(N?16:8,N?6:3),p.x,py+.55,p.z,.4,.32,.4,0,0,0,jade);NB.knowledge++;}
   mast(at(s,10.9,0).x,at(s,10.9,0).z,1.6,1.3);}
  // ======================= art: amphitheatre, galleries, sculpture lawn =======================
  {const s=SI.art,Cn=at(s,7.25,0),cy=E.lowY(Cn.x,Cn.z,2.4,2.4)-.06,ns=N?9:5;NB.art=0;
   if(free(Cn.x,Cn.z,1.8)){E.add(M.ST,DISC(20),Cn.x,cy,Cn.z,.5,.12,.5,0,0,0,C.stoneD);   // stage
+   // A folded ochre acoustic shell behind the stage, facing the seats.
+   for(let j=-3;j<=3;j++){
+    const a=Cn.a+Math.PI+j*.35,r=.66,h=1.97-.108*j*j;
+    const p=[Cn.x+r*Math.cos(a),cy+.05,Cn.z+r*Math.sin(a)];
+    E.add(M.ME,G.box(),...p,.1,h,.247,0,-a,-.17,cv(j%2?'#A94B33':'#D77D43'));
+    if(N)E.add(M.ME,G.box(),p[0]-.06*Math.cos(a),p[1],p[2]-.06*Math.sin(a),.034,h,.022,0,-a,-.17,milk);
+   }
    for(let i=0;i<5;i++){const rho=.95+.31*i;for(let j=0;j<ns;j++){const ph=(-76+(j+.5)/ns*152)*D2R,aw=Cn.a+ph,x=Cn.x+Math.cos(aw)*rho,z=Cn.z+Math.sin(aw)*rho;
     E.box(M.ST,x,cy,z,.3,.1+.1*i,2*rho*Math.sin(76*D2R/ns)*1.02,-aw,jc(i%2?C.cer:C.stone,x,z,.02));}}   // seating tiers rise away from the core
    for(const sg of[-1,1]){const p=E.L2W(Cn.x,Cn.z,Cn.ry,-.2,sg*.75);lamp(p[0],p[1],'#CFC6B4',.22);}NB.art++;}
@@ -132,7 +235,28 @@ FA.PROBENE={build(site,ctx){const Z=FA.G1Z,k=FA.G1KIT;if(!Z||!k)throw new Error(
   for(const[rr,f,rot]of GAL){const g=at(s,rr,f);if(!free(g.x,g.z,1))continue;const gy=E.lowY(g.x,g.z,1.4,1.4)-.08,r1=g.ry+rot;
    E.box(M.B,g.x,gy,g.z,1.25,.62,.82,r1,C.cer);E.box(M.LT,g.x,gy+.6,g.z,1.27,.07,.84,r1,WARMW);
    const p=E.L2W(g.x,g.z,r1,.22,.1);E.box(M.B,p[0],gy+.67,p[1],1.45,.48,.6,r1-.34,jc(C.cer,p[0],p[1],.03));
+   if(N){
+    for(const side of [-1,1]){
+     const [x,z]=E.L2W(p[0],p[1],r1-.34,0,side*.305);
+     E.box(M.ME,x,gy+.749,z,1.32,.29,.024,r1-.34,ink);
+     for(let k=-4;k<=4;k++){
+      const [u,v]=E.L2W(x,z,r1-.34,k*.154,side*.036);
+      E.box(M.ME,u,gy+.71,v,.037,.43,.069,r1-.34,k%3?brass:milk);
+     }
+    }
+   }
    E.box(M.ME,p[0],gy+1.15,p[1],1.47,.04,.62,r1-.34,cv('#8A8882'),1);win(g.x,gy+.62,g.z,'#D2C2A4',.24,.36);NB.art++;}
+  // Rotating brass mobile over the stage.
+  if(N&&free(Cn.x,Cn.z,1.8)){
+   const mobile=new THREE.Group();mobile.name='art_mobile';
+   for(let j=0;j<3;j++){
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(.63-j*.15,.034,6,32),new THREE.MeshStandardMaterial({color:[0xd88a3c,0x46a6a4,0xf7c377][j],metalness:.23,roughness:.36}));
+    mobile.add(ring);
+   }
+   E.grp.add(mobile);mobile.position.set(Cn.x,cy+1.17,Cn.z);
+   E.box(M.ME,Cn.x,cy+.1,Cn.z,.095,1.08,.095,0,ink);
+   E.anims.push(t=>mobile.children.forEach((m,j)=>m.rotation.set(.36*j,clock(t)*TAU/10*(j%2?-1:1)+j,0)));
+  }
   // sculpture lawn between gate and amphitheatre
   const SC=[[6.05,-.72,0],[6.25,.7,1],[5.95,.35,2],[6.5,-.3,3],[5.95,-.25,4],[6.45,.42,0]];
   for(const[rr,f,t]of SC){const p=at(s,rr,f);if(!free(p.x,p.z,.3))continue;const y=H(p.x,p.z)-.03;
@@ -146,7 +270,12 @@ FA.PROBENE={build(site,ctx){const Z=FA.G1Z,k=FA.G1KIT;if(!Z||!k)throw new Error(
  {const s=SI.hedonic;NB.hedonic=0;
   const pool=(g,rect,w,d)=>{const y=H(g.x,g.z)-.03;if(rect){E.box(M.ST,g.x,y,g.z,w+.5,.1,d+.5,g.ry,C.stone);E.box(M.LT,g.x,y,g.z,w,.118,d,g.ry,C.pool);}
    else{E.add(M.ST,DISC(N?28:14),g.x,y,g.z,w+.28,.1,w+.28,0,0,0,C.stone);E.add(M.LT,DISC(N?28:14),g.x,y,g.z,w,.118,w,0,0,0,C.pool);}NB.hedonic++;};
-  {const g=at(s,7.6,-.25);if(free(g.x,g.z,1.4)){pool(g,1,1.0,2.1);if(N)for(let q=0;q<6;q++){const p=E.L2W(g.x,g.z,g.ry,.66,-.85+q*.34);E.box(M.ST,p[0],H(p[0],p[1])+.07,p[1],.24,.04,.11,g.ry,C.cer);}
+  {const g=at(s,7.6,-.25);if(free(g.x,g.z,1.4)){pool(g,1,1.0,2.1);
+   for(let i=-1;i<=1;i++){
+    const [x,z]=E.L2W(g.x,g.z,g.ry,-.83,i*.78),y=H(x,z);
+    E.box(M.ME,x,y,z,.03,.51,.03,0,brass);
+    E.add(M.ST,G.cone(10),x,y+.5,z,.33,.17,.33,0,0,0,i?milk:cv('#D57147'));
+   }if(N)for(let q=0;q<6;q++){const p=E.L2W(g.x,g.z,g.ry,.66,-.85+q*.34);E.box(M.ST,p[0],H(p[0],p[1])+.07,p[1],.24,.04,.11,g.ry,C.cer);}
    for(let q=0;q<5;q++){const p=E.L2W(g.x,g.z,g.ry,-.78,-.9+q*.45);win(p[0],H(p[0],p[1])+.45,p[1],'#D6B68E',.2,.22);}}}
   {const g=at(s,10.1,.38);if(free(g.x,g.z,1.2))pool(g,0,.82);}
   {const g=at(s,11.35,-.4);if(free(g.x,g.z,.9))pool(g,1,.7,1.2);}
@@ -160,8 +289,12 @@ FA.PROBENE={build(site,ctx){const Z=FA.G1Z,k=FA.G1KIT;if(!Z||!k)throw new Error(
  // ======================= virtual: windowless immersion pods on a paved precinct =======================
  {const s=SI.virtual;NB.virtual=0;const ROWS=[[6.9,[0]],[8.3,[-.64,0,.64]],[9.7,[-.64,0,.64]],[11.05,[-.55,.55]]];
   for(const[rr,fs]of ROWS)for(const f of fs){const g=at(s,rr,f);if(!free(g.x,g.z,.6))continue;const y=H(g.x,g.z)-.1;
-   E.add(M.B,G.ico(N?2:1),g.x,y,g.z,.55,.45,.42,0,g.ry,0,jc(cv('#8A8E96'),g.x,g.z,.03));
+   E.add(M.B,G.ico(N?2:1),g.x,y,g.z,.55,.45,.42,0,g.ry,0,jc(cv('#39597B'),g.x,g.z,.03));
    E.add(M.LT,DISC(16),g.x,y+.1,g.z,.555,.025,.425,0,g.ry,0,LINE,1);   // base seam
+   if(N)for(const u of [-.24,.24]){
+    const arch=j=>{const [x,z]=E.L2W(g.x,g.z,g.ry,u,.4*Math.cos(j*Math.PI/6));return[x,y+.06+.39*Math.sin(j*Math.PI/6),z]};
+    for(let j=0;j<6;j++)rod(arch(j),arch(j+1),.047,ink);
+   }
    const d=E.L2W(g.x,g.z,g.ry,-.5,0);E.glow(d[0],y+.2,d[1],.18,'#9FB2C4',.22,[.25,6,rr+f,0]);NB.virtual++;}
   for(const f of[-.32,.32]){const a=s.am+f*hw(s,9);strip(M.ME,a,6.5,11.2,0,.24,.26,cv('#7C8088'),0,1.2);strip(M.LT,a,6.5,11.2,0,.05,.265,LINE,1,1.2);}   // covered walkways
   mast(at(s,7.6,0).x,at(s,7.6,0).z,1.6,4.4);}
@@ -213,6 +346,11 @@ FA.PROBENE={build(site,ctx){const Z=FA.G1Z,k=FA.G1KIT;if(!Z||!k)throw new Error(
    win(c.x,y+.35,c.z,'#D2AA7C',.18,.5);NB.pious++;}
   {const t=at(s,10.9,0),y=E.lowY(t.x,t.z,1.6,1)-.07;if(free(t.x,t.z,1)){E.box(M.ST,t.x,y,t.z,1.5,.75,.8,t.ry,C.stone);E.add(M.RF,E.prism(),t.x,y+.75,t.z,1.54,.55,.86,0,t.ry,0,cv('#55575F'));
    const p=E.L2W(t.x,t.z,t.ry,-.98,0);E.box(M.ST,p[0],y,p[1],.34,1.65,.34,t.ry,C.cer);E.box(M.LT,p[0],y+1.3,p[1],.36,.12,.36,t.ry,[.36,.31,.24]);E.add(M.RF,G.cone(4),p[0],y+1.65,p[1],.27,.55,.27,0,t.ry+Math.PI/4,0,C.slate);
+   for(let j=0;j<3;j++){
+    const w=.73-.1*j;
+    E.box(M.ME,p[0],y+.78+j*.34,p[1],w,.047,w,t.ry,brass);
+    E.box(M.RF,p[0],y+.83+j*.34,p[1],w*.88,.055,w*.88,t.ry,jade);
+   }
    win(p[0],y+.25,p[1],'#D2AA7C',.22,.36);NB.pious++;}}
   {const g=at(s,6.45,0);GZ.push({x:g.x,z:g.z,r:.62,c:cv('#8A867C')});for(let q=0;q<5;q++){const t=q/5*TAU+.4,x=g.x+Math.cos(t)*.32*(.6+hash(q,2)),z=g.z+Math.sin(t)*.32*(.6+hash(2,q));E.add(M.ST,G.ico(0),x,H(x,z)+.02,z,.09,.07,.09,0,q,0,cv('#5A5852'));}
    for(const sg of[-1,1]){let p=E.L2W(g.x,g.z,g.ry,.8,sg*.45);E.box(M.FO,p[0],H(p[0],p[1])-.04,p[1],.16,.24,.7,g.ry,C.hedge);p=E.L2W(g.x,g.z,g.ry,0,sg*.85);E.box(M.FO,p[0],H(p[0],p[1])-.04,p[1],1.5,.24,.16,g.ry,C.hedge);}}
