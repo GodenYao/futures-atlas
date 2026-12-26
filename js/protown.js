@@ -825,18 +825,69 @@ function ministry(B,S,mid,sl){const T=B.T,b=S.building,W=sl.w,pts=rectPts(sl.x,s
  box(b,sl.x,y,sl.z,W+.36,.64,W+.36,0,cl,{lit:.55,seed:19,bay:.4,st:.32},rc);
  if(!mid){for(let k=0;k<4;k++){const a=k*PI/2,o=rotP(0,W/2+.36,a);box(b,sl.x+o[0],s.lo-.1,sl.z+o[1],W*.5,y-s.lo+.14,.3,a,tone(cl,.8));}
   farBox(B,'building',sl.x,s.lo,sl.z,W+.36,y-s.lo+.64,W+.36,0,cl,rc);}
+ // Four receding office shafts, limestone piers and a narrow metal lantern.
+ const ash=hex('#918D85',T.A),stone=hex('#CBC3AE',T.A),bronze=hex('#B58B51',T.A),slate=hex('#2F424E',T.A),glass=hex('#203342',T.A);
+ function ledge(h,w,d,col){box(b,sl.x,h,sl.z,w,d,w,0,col)}
+ function bay(k,u,v,h,w,d,l,col,g=b){
+  const a=k*PI/2,[x,z]=rotP(u,v,a);
+  box(g,sl.x+x,h,sl.z+z,w,d,l,a,col);
+ }
+ if(!mid)for(let k=0;k<4;k++){
+  const v=W/2+.19;
+  bay(k,0,v,y+.04,.68,.54,.042,glass);
+  for(let j=-2;j<=2;j++)bay(k,j*.15,v+.042,y,.56/14,.56,.065,stone);
+  for(let j=0;j<3;j++)bay(k,0,v+.071,y+.54+j*.06,.81-j*.14,.055,.17-j*.024,j===0?bronze:ash);
+  for(let j=-1;j<=1;j++)bay(k,j*.15+.075,v+.033,y+.37,.087,.085,.014,em(B,'#FFD790',.54),S.light);
+ }
  y+=.64;
- const TI=[[.86,3.5],[.7,3.2],[.54,2.6],[.36,1.3]];
- for(let i=0;i<TI.length;i++){const w=W*TI[i][0],h=TI[i][1],tc=tone(c,1-.04*i);box(b,sl.x,y,sl.z,w,h,w,0,tc,{lit:[.5,.38,.46,.7][i],seed:20+i,bay:.2},rc);
-  if(!mid){farBox(B,'building',sl.x,y,sl.z,w,h,w,0,c,rc);
-   box(b,sl.x,y+h,sl.z,w+.08,.07,w+.08,0,tone(c,.75),null,tone(rc,1.1));                            // parapet cap per setback
-   if(i<3){const nf=Math.max(3,Math.round(w/.24));
-    for(let f=0;f<=nf;f++){const u=(f/nf-.5)*w;for(let k=0;k<4;k++){const a=k*PI/2,o=rotP(u,w/2+.025,a);box(b,sl.x+o[0],y,sl.z+o[1],.035,h,.06,a,tone(c,.72),null,false);}}}}
-  y+=h;}
- const wt=W*.36,lc=em(B,'#DCE4EA',1.1);   // o1984 pass: crown band 1.5 -> 1.1 (was the brightest spot, competed with the beams)
- box(S.light,sl.x,y-.42,sl.z,wt+.02,.09,wt+.02,0,lc);box(S.light,sl.x,y-.24,sl.z,wt+.02,.05,wt+.02,0,tone(lc,.7));
- if(!mid){strut(S.metal,[sl.x,y,sl.z],[sl.x,y+1.3,sl.z],.03,hex(PAL.dark,1));box(S.light,sl.x,y+1.3,sl.z,.06,.06,.06,0,em(B,'#E8EEF2',.9));   // o1984 pass: mast tip 2.2 -> .9, crown sprite 1.0/4 -> .18/2.4 (no bloom orb on the tower)
-  addLight(B,sl.x,y-.3,sl.z,'#DCE4EA',.18,2.4);farBox(B,'light',sl.x,y-.45,sl.z,wt+.04,.14,wt+.04,0,lc);}}
+ const TI=[[1.18,3.5,6],[.94,3.2,5],[.72,2.6,4],[.46,1.3,3]];
+ for(let i=0;i<TI.length;i++){
+  const [w,h,n]=TI[i],d=w/n;
+  ledge(y,w,h,ash);ledge(y+h-.095,w+.082,.095,stone);
+  if(!mid){
+   farBox(B,'building',sl.x,y,sl.z,w,h,w,0,c,rc);
+   ledge(y+h-.16,w+.057,.062,slate);
+   ledge(y+h-.044,w+.093,.021,bronze);
+  }
+  if(mid){for(let k=0;k<4;k++)bay(k,0,w/2+.006,y+.03,w*.62,h-.16,.016,slate);y+=h;continue;}
+  for(let k=0;k<4;k++){
+   for(let j=0;j<n;j++){
+    const u=(j+.5-n/2)*d;
+    bay(k,u,w/2+.008,y+.065,d*.64,h-.235,.021,glass);
+    if(mid)continue;
+    const floors=Math.round(h/.32);
+    for(let f=0;f<floors;f++){
+     const lit=hash2(71*i+f+39*k,13*j+1984)>.82;
+     bay(k,u,w/2+.022,y+.09+(h-.24)*f/floors,d*.49,(h-.24)*.59/floors,.012,lit?em(B,'#FFD498',.46):tone(slate,1.3),lit?S.light:b);
+    }
+   }
+   if(!mid)for(let j=0;j<=n;j++){
+    const u=(j-n/2)*d,edge=j===0||j===n;
+    bay(k,u,w/2+.026,y,edge?.083:.055,h-.16,.075,stone);
+    if(edge||j===n/2)bay(k,u,w/2+.068,y+.08,.018,h-.29,.012,bronze);
+   }
+   for(const sign of [-1,1]){
+    const v=w/2+.061;
+    bay(k,sign*(w/2-.087),v,y,.121,h*.65,.102,ash);
+    if(!mid)bay(k,sign*(w/2-.087),v+.054,y+.02,.067,h*.57,.025,stone);
+   }
+  }
+  y+=h;
+ }
+ if(mid){cyl(b,sl.x,y,sl.z,.24,.026,1.34,8,bronze,true);return}
+ const mast=(z,r,t,h,col)=>cyl(b,sl.x,y+z,sl.z,r,t,h,12,col,true);
+ mast(0,.257,.217,.117,slate);mast(.117,.217,.179,.08,bronze);
+ mast(.197,.164,.147,.31,glass);
+ for(let k=0;k<8;k++){
+  const a=k*PI/4;
+  const pt=(r,z)=>[sl.x+r*Math.cos(a),y+z,sl.z+r*Math.sin(a)];
+  strut(b,pt(.193,.16),pt(.153,.53),.024,stone);
+  if(!mid)strut(S.light,pt(.17,.239),pt(.159,.484),.013,em(B,'#FFE0A4',.72));
+ }
+ mast(.51,.172,.136,.09,bronze);mast(.60,.133,.054,.24,ash);
+ mast(.84,.056,.016,.52,bronze);
+ box(S.light,sl.x,y+1.36,sl.z,.041,.04,.041,0,em(B,'#FFD895',.9));
+}
 function searchlights(B,S,mid,list){const T=B.T,H=4,st=hex(PAL.steel,.6*T.A);
  for(let i=0;i<list.length;i++){const o=list[i],y=T.yl(o.x,o.z);
   if(mid){box(S.metal,o.x,y-.1,o.z,.3,H+.1,.3,0,st);continue;}
