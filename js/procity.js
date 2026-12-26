@@ -243,6 +243,17 @@ function spire(){const sy=Y+.44,Hs=12.6,pr=[],cr=t=>.5-.2*t;
  const NL=9,NS=10,Hd=Hs-.25,rad=t=>.74+.8*(t-.6)*(t-.6)/.36,node=(j,i,d)=>pt(rad(j/NL),(i+d*j*.5)*TAU/NS,sy+j/NL*Hd);
  for(let j=0;j<NL;j++)for(let i=0;i<NS;i++)for(const d of[-1,1])strut(node(j,i,d),node(j+1,i,d),.038,M.shell);
  for(let j=0;j<=NL;j++)tor(rad(j/NL),j%3===0?.04:.022,sy+j/NL*Hd,M.shell,j%3===0);
+ // Louvered service collars at the truss joints.
+ for(const j of [1,3,6,8]){
+  const r=rad(j/NL),y=sy+j/NL*Hd;
+  S(new THREE.CylinderGeometry(r+.065,r+.065,.28,32),M.metal,cx,y,cz,true);
+  for(const offset of [-.15,.15])tor(r+.07,.042,y+offset,M.shell);
+  tor(r+.076,.027,y,M.collar);
+  for(let i=0;i<20;i++){
+   const a=i*TAU/20;
+   B.metal.add(cx+(r+.083)*Math.sin(a),y-.17,cz+(r+.083)*Math.cos(a),.065,.34,.09,a,SIL);
+  }
+ }
  // flared rib skirt: 12 swept ribs from the plaza step up into the diagrid (level 2)
  const y0=Y+.22,y1=sy+2/NL*Hd,r0=2.2,r1=rad(2/NL)+.02;
  for(let i=0;i<12;i++){const a=i*TAU/12;let p0=pt(r0,a,y0);for(let k=1;k<=6;k++){const u=k/6*Math.PI/2,p1=pt(r0-(r0-r1)*Math.sin(u),a,y0+(y1-y0)*(1-Math.cos(u)));strut(p0,p1,.045,M.shell);p0=p1;}}
@@ -264,6 +275,11 @@ function irisTex(){const c=document.createElement('canvas');c.width=256;c.height
  g.fillStyle=gr;g.fillRect(0,0,256,128);const r=FA.rng(3);
  for(let i=0;i<150;i++){const x=r()*256;g.strokeStyle=r()<.5?'rgba(200,240,245,'+(.10+r()*.22)+')':'rgba(5,20,26,'+(.15+r()*.25)+')';g.lineWidth=.6+r()*1.6;g.beginPath();g.moveTo(x,40);g.lineTo(x+(r()-.5)*6,110);g.stroke();}
  g.fillStyle='#04060A';g.fillRect(0,0,256,40);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return t;}
+// Repeated attempt at a second intelligence. The city clock keeps running.
+function attention(t){
+ const u=t%12,fade=x=>Math.max(0,Math.min(1,x));
+ return fade((u-3.7)*1.7)*fade((8-u)*1.7);
+}
 function buildEye(yb){const E=new THREE.Vector3(cx,yb+1.3,cz);FA.eyePos=E;const std=o=>new THREE.MeshStandardMaterial(o);
  const alloy=std({color:'#3A3F4C',roughness:.32,metalness:.75,side:THREE.DoubleSide}),lidM=std({color:'#9A9CA2',roughness:.38,metalness:.35,side:THREE.DoubleSide});
  const sock=new THREE.Group();sock.position.copy(E);sock.rotation.y=-.22;SC.add(sock);const EB=()=>FA.eyeBase!=null?FA.eyeBase:-.22;
@@ -280,6 +296,19 @@ function buildEye(yb){const E=new THREE.Vector3(cx,yb+1.3,cz);FA.eyePos=E;const 
  const sr=new THREE.Mesh(new THREE.TorusGeometry(.955,.016,6,64),M.eyeRim);sr.position.z=.25;sock.add(sr);
  const cg=new THREE.SphereGeometry(.975,40,12,0,TAU,0,.75);cg.rotateX(Math.PI/2);
  ball.add(new THREE.Mesh(cg,std({color:'#ffffff',transparent:true,opacity:.14,roughness:.04,envMapIntensity:1.5,depthWrite:false})));
+ // Segmented optical housing and paired bearing caps turn with the socket.
+ const parts=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),alloy,32);
+ const joint=new THREE.Object3D();
+ for(let j=0;j<32;j++){
+  const a=j*TAU/32;
+  joint.position.set(1.18*Math.cos(a),1.18*Math.sin(a),.035);
+  joint.rotation.z=a;joint.scale.set(j%4?.138:.25,.184,.36);joint.updateMatrix();parts.setMatrixAt(j,joint.matrix);
+ }
+ sock.add(parts);
+ for(const side of [-1,1]){
+  const cap=new THREE.Mesh(new THREE.CylinderGeometry(.27,.29,.33,16),lidM);
+  cap.rotation.z=Math.PI/2;cap.position.set(side*1.28,0,0);sock.add(cap);
+ }
  const halo=FA.glow(E.x,E.y,E.z,3.2,L.ai,P.mood!=='day'?.22:.12); // C2: halo .12 -> .22 in blue hour
  // attention clock: new target every 4-7 s, blink every 8-14 s (0.32 s), lids open again at once
  const rr=FA.rng(77),sched=[];let t0=0;while(t0<4000){sched.push({t:t0,yaw:(rr()-.5)*1.5,pitch:-.12-rr()*.42});t0+=4+rr()*3;}
@@ -289,7 +318,9 @@ function buildEye(yb){const E=new THREE.Vector3(cx,yb+1.3,cz);FA.eyePos=E;const 
  FA.anims.push((T,dt)=>{let i=0;while(i+1<sched.length&&sched[i+1].t<=T)i++;const s=sched[i];
   // G1: in the v4.4 page the eye follows the SHARED clock (map-icon blink + iris drift / cursor follow): FA.EYEHOOK(T) -> [ix, iy, open]
   const eh=FA.EYEHOOK?FA.EYEHOOK(T):null;
-  if(eh){eul.set(.22+.2*eh[1],eh[0]*.65+EB(),0);}else eul.set(-s.pitch,s.yaw+EB(),0);qT.setFromEuler(eul);sock.rotation.y=EB();
+  if(eh){eul.set(.22+.2*eh[1],eh[0]*.65+EB(),0);}else eul.set(-s.pitch,s.yaw+EB(),0);const focus=attention(T),yaw=EB()+focus*Math.atan2(Math.sin(Math.PI/4-EB()),Math.cos(Math.PI/4-EB()));
+  eul.y=yaw+(eul.y-EB())*(1-focus);eul.x+=(.37-eul.x)*focus;
+  qT.setFromEuler(eul);sock.rotation.y=yaw;
   ball.quaternion.slerp(qT,1-Math.exp(-dt*7));if(FA.TFIX!=null||eh&&dt===0)ball.quaternion.copy(qT);
   while(bi+1<blinks.length&&blinks[bi+1]<=T)bi++;const bt=T-blinks[bi];const k=eh?1-eh[2]:bt>=0&&bt<.32?Math.sin(Math.PI*bt/.32):0;
   up.rotation.x=-.56*(1-k);lo.rotation.x=.50*(1-k);halo.material.opacity=1-k*.8;});}
@@ -309,6 +340,28 @@ function towers(){for(let gx=1.6;gx<RD;gx+=1.9)for(let gz=-1.6;gz>-RD;gz-=1.9){c
   else{const ry=rnd()<.5?0:Math.PI/2;B.comp.add(x,Y,z,1.25,h,.62,ry);B.glass.add(x,Y+.2,z,1.09,fl(h-.4),.68,ry,gseed());B.pv.add(x,Y+h,z,1.0,.03,.42,ry);if(P.mood!=='day')B.crown.add(x,Y+h-.07,z,1.27,.03,.64,ry);}}}
 // icon landmark: twisted glass tower (22 floor slabs, each rotated a little further)
 function twist(){const a=Math.PI/4,x=cx+Math.cos(a)*13.9,z=cz+Math.sin(a)*13.9,c=[rnd(),1.05,1];KO.push([x,z,1.2]);
+ // Twisting laboratory with machined floor plates and independently powered banks.
+ const banks=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial(),22);
+ banks.name='gate_research';const fixture=new THREE.Object3D(),lamp=new THREE.Color();
+ for(let i=0;i<22;i++){
+  const w=1.44-.012*i,y=Y+.3+i*FLR,ry=a+i*.075;
+  B.metal.add(x,y,z,w+.08,.085,w+.08,ry,SIL);
+  for(const side of [-1,1])for(const end of [-1,1]){
+   const u=side*(w-.12)/2,v=end*(w-.12)/2;
+   B.metal.add(x+u*Math.cos(ry)+v*Math.sin(ry),y,z+v*Math.cos(ry)-u*Math.sin(ry),.094,FLR,.094,ry,SIL);
+  }
+  fixture.position.set(x,y+.19,z);fixture.rotation.y=ry;fixture.scale.set(w-.065,.129,w-.065);
+  fixture.updateMatrix();banks.setMatrixAt(i,fixture.matrix);
+ }
+ SC.add(banks);
+ FA.anims.push(t=>{
+  const u=t%12,level=Math.min(20,u*4.25,20-(u-5.25)*10);
+  for(let i=0;i<22;i++){
+   const color=i>=level?0x17293b:u<4.8?0x5ceaff:0xff783e;
+   banks.setColorAt(i,lamp.setHex(color).convertSRGBToLinear());
+  }
+  banks.instanceColor.needsUpdate=true;
+ });
  B.comp.add(x,Y,z,1.6,.3,1.6,a);for(let i=0;i<22;i++){const w=.98-.012*i;B.glass.add(x,Y+.3+i*FLR,z,w,FLR,w,a+i*.075,c);
   if(P.mood!=='day'&&i%6===5)B.crown.add(x,Y+.3+(i+1)*FLR-.012,z,w+.03,.018,w+.03,a+i*.075);} // C1 landmark hairline seams
  pool(x,z,2.4,.3);
@@ -318,7 +371,23 @@ function slabs(){for(const r of[12,13.9,16.75]){const span=Math.PI/2-.3,n=Math.f
   for(let i=0;i<n;i++){const a=.15+(i+.5)*span/n,x=cx+Math.cos(a)*r,z=cz+Math.sin(a)*r;if(!free(x,z,.9))continue;if(rnd()<.1){tree(x,z,1);continue;}
    const h=fl(1.4+rnd()*2.6),ry=Math.PI/2-a;B.comp.add(x,Y,z,1.35,h,.6,ry);B.glass.add(x,Y+.4,z,1.2,fl(h-.8),.66,ry,gseed());pool(x,z,1.6,.24);
    if(P.mood!=='day'&&i%3===0)B.crown.add(x,Y+h-.06,z,1.37,.025,.62,ry);
-   if(rnd()<.4)B.pv.add(x,Y+h,z,1.1,.03,.4,ry);}}}
+   // Retain the original random stream so the surrounding districts stay in place.
+   const pv=rnd()<.4,cs=Math.cos(ry),sn=Math.sin(ry);
+   const put=(batch,u,y,v,w,b,d,color)=>batch.add(x+u*cs+v*sn,Y+y,z+v*cs-u*sn,w,b,d,ry,color);
+   if(pv||i%2===0){
+    put(B.metal,0,h,0,1.24,.052,.53,SIL);
+    for(let j=-1;j<=1;j++)put(B.pv,j*.396,h+.052,0,.375,.044,.49);
+   }
+   for(let f=1;f*FLR<h-.24;f++){
+    const y=f*FLR,side=(i%2===0?1:-1)*.27;
+    put(B.comp,side,y,.42,.79,.045,.265);
+    put(B.metal,side,y+.175,.548,.79,.032,.04,SIL);
+    for(const u of [-.37,.37])put(B.metal,u+side,y,.538,.027,.18,.033,SIL);
+    if((i+f)%3!==1)put(B.crown,-side*1.37,y+.071,.341,.218,.199,.017);
+    if(f%2===0)put(B.paint,side+.19,y+.05,.47,.25,.098,.094,[.16,.38,.23]);
+   }
+   put(B.metal,0,.32,.43,.68,.052,.29,SIL);
+   put(B.crown,0,.03,.32,.29,.29,.032);}}}
 // -x/+z : honeycomb pavilions, hex parks, solar trees
 // B2 (Fable crit fix 5) secondary icons: faceted glass bullet tower tied to the west station by a skybridge, canopy ("solar parasol") towers
 function icons(){const a=.75*Math.PI,bx=cx+Math.cos(a)*12.5,bz=cz+Math.sin(a)*12.5,c=[rnd(),1.0,1],N=18;KO.push([bx,bz,1.5]);
@@ -355,11 +424,37 @@ function transit(){const yb=Y+2.05,yt=Y+2.4;tor(RM,.06,yt,M.shell,true);tor(RM,.
  for(let i=0;i<48;i++){const o=i%2;strut(pt(RM,i*TAU/48,o?yt:yb),pt(RM,(i+1)*TAU/48,o?yb:yt),.025,M.shell);}
  for(let i=0;i<24;i++){const a=(i+.5)*TAU/24;B.paint.add(cx+Math.cos(a)*RM,Y,cz+Math.sin(a)*RM,.09,2.05,.09,-a,[.75,.75,.74]);}
  for(const a of[-Math.PI/4,.75*Math.PI,1.25*Math.PI+.45]){const x=cx+Math.cos(a)*RM,z=cz+Math.sin(a)*RM,ry=Math.PI/2-a;
-  B.comp.add(x,Y+2.0,z,2.7,.08,1.15,ry);B.pv.add(x,yt+.72,z,2.5,.03,.75,ry);
+  const deck=(batch,u,h,v,w,b,d,color)=>batch.add(x+Math.sin(a)*u+Math.cos(a)*v,Y+h,z-Math.cos(a)*u+Math.sin(a)*v,w,b,d,ry,color);
+  deck(B.comp,0,2,0,3.29,.08,1.39);
+  for(const side of [-1,1]){
+   deck(B.comp,0,2.08,side*.46,3.26,.34,.47);
+   deck(B.crown,0,2.422,side*.267,3.24,.018,.044);
+   deck(B.metal,0,2.61,side*.67,3.21,.033,.035,SIL);
+   for(const u of [-1.53,-.84,0,.84,1.53])deck(B.metal,u,2.42,side*.67,.04,.2,.04,SIL);
+   for(const u of [-1.15,1.15])deck(B.comp,u,0,side*.46,.155,2,.21);
+   for(let j=-2;j<=2;j++)deck(B.pv,j*.56,3.112,side*.226,.536,.04,.421);
+   deck(B.crown,0,3.082,side*.44,2.85,.028,.045);
+   deck(B.paint,.35,2.45,side*.5,.67,.09,.14,[.47,.28,.13]);
+  }
+  deck(B.comp,-1.31,0,.59,.55,2.78,.48);
+  deck(B.glass,-1.31,.13,.59,.576,2.51,.505,[.17,1,1]);
+  deck(B.crown,-1.31,2.71,.59,.59,.055,.53);
   for(let k=-3;k<=3;k++){const o=k*.42;B.rib.add(x-Math.sin(a)*o,yt-.3,z+Math.cos(a)*o,.62,1.0,.62,-a);}
   B.crown.add(x,Y+1.97,z,2.72,.02,1.17,ry);pool(x,z,2.2,.3);}
- const im=new THREE.InstancedMesh(G.box,M.paint,4);im.frustumCulled=false;im.castShadow=false;SC.add(im);
- FA.anims.push(T=>{for(let c=0;c<4;c++){const a=T*.045+c*.062;m4.compose(v3.set(cx+Math.cos(a)*RM,yt+.06,cz+Math.sin(a)*RM),q4.setFromAxisAngle(UP,Math.PI/2-a),s3.set(.85,.2,.24));im.setMatrixAt(c,m4);}im.instanceMatrix.needsUpdate=true;});FA.mover&&FA.mover({x:cx,y:yt,z:cz,r:RM,n:'spire'});}
+ const pieces=[];
+ const shape=(w,h,d,x,y,z,color)=>pieces.push([new THREE.BoxGeometry(w,h,d).translate(x,y,z),color]);
+ shape(.84,.25,.255,0,.125,0,[.69,.76,.8]);
+ shape(.78,.045,.22,0,.267,0,[.34,.41,.45]);
+ shape(.856,.119,.267,0,.147,0,[.045,.09,.13]);
+ shape(.71,.03,.15,0,.30,0,[.17,.21,.23]);
+ const shell=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.52});
+ const im=new THREE.InstancedMesh(mergeG(pieces),shell,4);
+ pieces.length=0;
+ for(let j=-2;j<=2;j++)shape(.112,.081,.272,j*.148,.15,0,[1,1,1]);
+ const windows=new THREE.InstancedMesh(mergeG(pieces),M.crown,4);
+ im.name='gate_train';windows.name='gate_train_glass';windows.frustumCulled=false;SC.add(windows);
+ im.frustumCulled=false;im.castShadow=false;SC.add(im);
+ FA.anims.push(T=>{for(let c=0;c<4;c++){const a=T*.045+c*.062;m4.compose(v3.set(cx+Math.cos(a)*RM,yt+.06,cz+Math.sin(a)*RM),q4.setFromAxisAngle(UP,Math.PI/2-a),s3.set(1,1,1));im.setMatrixAt(c,m4);windows.setMatrixAt(c,m4);}windows.instanceMatrix.needsUpdate=true;im.instanceMatrix.needsUpdate=true;});FA.mover&&FA.mover({x:cx,y:yt,z:cz,r:RM,n:'spire'});}
 
 // ======================= (10) vehicles, street lamps, perimeter sensor rail + gates =======================
 function traffic(){const VC=['#D8D6D0','#8E949C','#2E3238','#B9BEC6'];
