@@ -103,6 +103,12 @@ body.axanim .axi.wy{transition:left .3s ease-out,top .3s ease-out,transform .3s 
 #axc .q{border:2px solid var(--accH);width:11px;height:11px;margin:-7.5px 0 0 -7.5px;box-shadow:0 0 6px rgba(235,203,139,.45)}
 #axc .ql{color:var(--accH);font-size:10px;background:rgba(10,14,19,.85);padding:0 3px;border-radius:2px}
 #axc::before{content:'';position:absolute;left:128px;top:42px;width:140px;height:100px;border-radius:50%;border:2px solid #EBCB8B;opacity:.95;box-sizing:border-box;pointer-events:none;box-shadow:0 0 6px rgba(235,203,139,.3)} /* r5 U15: brass compass ring through the four icons */
+/* owner 12-26: Reversion + Self-destruction sit outside the four regions -> no quadrant compass, just the ending glyph + one neutral line, same fade */
+#axc .ox{display:none}
+#axc.off{width:auto;max-width:380px;height:auto;transition:opacity .5s ease,top .35s ease}
+#axc.off .h,#axc.off .c,#axc.off .q,#axc.off .ql,#axc.off::before{display:none}
+#axc.off .ox{display:flex;align-items:center;gap:10px;padding:10px 14px 10px 12px;font:500 13px var(--f2);letter-spacing:.04em;color:var(--t1);line-height:1.35}
+#axc.off .ox .gi{flex:none;color:var(--accH)}
 @media (prefers-reduced-motion:reduce){.axi,.axi .axl,#axc{transition:none!important}}
 /* r4 U11: region-view name plates (short: name only) */
 .plq.big.rg{font-size:12px;letter-spacing:.12em;padding:3px 8px 4px}
@@ -2004,7 +2010,9 @@ for(const a of AXM){const el=document.createElement('div');el.className='axi '+a
 // r4 U12: explanation labels (shown only while the icons sit in the zoom-in compass) + the compass backplate
 const AXL={W:'Humans lead',E:'AI leads',N:'Many powers',S:'One power'};
 for(const a of AXM){const s=document.createElement('span');s.className='axl';s.innerHTML=`<b>${a.k}</b>${AXL[a.k]}`;a.el.appendChild(s);a.lb=s;}
-const AXC=document.createElement('div');AXC.id='axc';AXC.innerHTML='<div class="h">Map axes · this view</div><i class="c"></i><i class="q"></i><span class="ql">this region</span>';document.body.appendChild(AXC);
+const AXC=document.createElement('div');AXC.id='axc';AXC.innerHTML='<div class="h">Map axes · this view</div><i class="c"></i><i class="q"></i><span class="ql">this region</span><div class="ox"></div>';
+// owner 12-26: endings outside the four regions (basin C) get a glyph + one neutral line (Tegmark ch. 5) instead of the quadrant compass
+const AXOFF={reversion:'Outside the four regions: society turns back from advanced technology.',selfdestruct:'Outside the four regions: humanity does not survive to build superintelligence.'};document.body.appendChild(AXC);
 const AXS={mode:'world',tm:0,hold:6500}; // world -> exp (compass, r5 U15: held 6.5 s, bright) -> edge (small camera-correct edge tabs); back to world on zoom-out
 setTimeout(()=>{if(RMOT)document.body.classList.add('axanim');},1200); // transitions only after the first placement, and never for reduced motion
 let AXKEY='';
@@ -2019,16 +2027,24 @@ function placeAxis(tlT,hudR){const W=innerWidth,H=innerHeight,big=view!=='world'
  // r8 U24: at WORLD zoom the 4 icons also follow a user yaw drag (same yaw math as the compass). yaw ~0 = the classic layout (unchanged).
  const wyq=Math.round(cam.yaw*48),wy=!big&&wyq!==0,wfast=!big&&performance.now()-(AXS.wt||0)>700; // wfast: 0.3 s glide while rotating (the 0.6 s zoom-out glide is kept)
  const nvR=big?rectOf('nav'):null,yq=big?Math.round(cam.yaw*24):wyq,hid=TLE.classList.contains('hid'),lgB=big?0:((rectOf('legend')||{bottom:0}).bottom|0);
- const key=W+'|'+H+'|'+(tlT|0)+'|'+(hudR?hudR.bottom|0:0)+'|'+AXS.mode+'|'+yq+'|'+(nvR?nvR.bottom|0:0)+'|'+hid+'|'+lgB+'|'+big;if(key===AXKEY)return;AXKEY=key;
+ // owner 12-26: off-region panel keeps clear of the focused ending's disc (o._dk) and name plate, so re-place when they move
+ const ofo=AXS.mode==='exp'&&focusO&&AXOFF[focusO.id]&&!(typeof FLY!=='undefined'&&FLY.on)?focusO:null,ofB=[];if(ofo){if(ofo._dk)ofB.push([ofo._dk[0]-42,ofo._dk[1]-42,ofo._dk[0]+42,ofo._dk[1]+42]);const pe=ofo.el;if(pe&&pe.style.display!=='none'&&pe.offsetWidth){const r=pe.getBoundingClientRect();ofB.push([r.left,r.top,r.right,r.bottom]);}}
+ const key=W+'|'+H+'|'+(tlT|0)+'|'+(hudR?hudR.bottom|0:0)+'|'+AXS.mode+'|'+yq+'|'+(nvR?nvR.bottom|0:0)+'|'+hid+'|'+lgB+'|'+big+'|'+ofB.map(b=>b.map(v=>v>>3).join(',')).join(';');if(key===AXKEY)return;AXKEY=key;
  const mapB=tlT+16; // bottom edge of the map viewport = just above the timeline (or the footer when hidden)
  const fr=document.getElementById('axf');fr.style.height=(H-12)+'px';fr.style.display=big?'none':'block'; // r5: frame = whole screen; all four tabs dock on the screen edge
- const top=window.M3&&M3.on?Math.round(M3.ftop())+4:6,mid=(Math.max(hudR?hudR.bottom:60,60)+mapB)/2,exp=AXS.mode==='exp';
+ const top=window.M3&&M3.on?Math.round(M3.ftop())+4:6,mid=(Math.max(hudR?hudR.bottom:60,60)+mapB)/2,expA=AXS.mode==='exp';
+ // owner 12-26: off-region ending (Reversion / Self-destruction) -> the panel shows glyph + line and the 4 axis icons stay as edge tabs
+ const off=expA&&!!(focusO&&AXOFF[focusO.id]),exp=expA&&!off;
+ if(expA){AXC.classList.toggle('off',off);if(off){const ox=AXC.querySelector('.ox'),k=focusO.id;if(ox.dataset.k!==k){ox.dataset.k=k;ox.innerHTML=glyphSVG(k,20)+'<span>'+AXOFF[k]+'</span>';}
+  let t0=Math.round((nvR&&nvR.bottom?nvR.bottom:110)+10);if(window.M3&&M3.on)t0=Math.max(t0,Math.round(M3.ftop())+8); // M3: below the sticky header
+  const L=AXC.offsetLeft,w=AXC.offsetWidth,h=AXC.offsetHeight;for(let it=0;it<3;it++){let mv=0;for(const b of ofB)if(L<b[2]&&L+w>b[0]&&t0<b[3]+8&&t0+h>b[1]-8){t0=Math.round(b[3]+10);mv=1;}if(!mv)break;}
+  if(AXS.ofk!==AXS.tm){AXS.ofk=AXS.tm;AXS.oft=0;}t0=Math.max(t0,AXS.oft);AXS.oft=t0;AXC.style.top=t0+'px';}} // only ever slides down within one hold (no jitter while the disc flies in)
  // camera-relative screen direction of each world axis (camera orbits by yaw; screen right = (cos,-sin), screen up = forward = (-sin,-cos))
  const yw=(big||wy)?cam.yaw:0,cy=Math.cos(yw),sy=Math.sin(yw),DIR={W:[-cy,-sy],E:[cy,sy],N:[sy,-cy],S:[-sy,cy]};
  let C=null;if(exp){const t0=Math.round((nvR?nvR.bottom:110)+10);AXC.style.top=t0+'px';C=[24+198,t0+92];
   // 'this region' ring: the focused basin's quadrant (W/E from x, N/S from y), rotated with the camera like the icons
   const Bf=BASINS[focus]||{cx:.5,cy:.5},qx=Math.sign(Bf.cx-.5),qz=Math.sign(Bf.cy-.5),qd=[qx*DIR.E[0]+qz*DIR.S[0],qx*DIR.E[1]+qz*DIR.S[1]];
-  const q=AXC.querySelector('.q'),ql=AXC.querySelector('.ql');q.style.left=ql.style.left=(198+qd[0]*34)+'px';q.style.top=ql.style.top=(92+qd[1]*28)+'px';ql.style.transform=qd[0]>=0?'translate(9px,-50%)':'translate(calc(-100% - 9px),-50%)';}AXC.classList.toggle('on',exp);
+  const q=AXC.querySelector('.q'),ql=AXC.querySelector('.ql');q.style.left=ql.style.left=(198+qd[0]*34)+'px';q.style.top=ql.style.top=(92+qd[1]*28)+'px';ql.style.transform=qd[0]>=0?'translate(9px,-50%)':'translate(calc(-100% - 9px),-50%)';}AXC.classList.toggle('on',expA);
  const mn=rectOf('menu'),m3=window.M3&&M3.on,L0=hudR&&!m3?hudR.right:0,R0=mn&&!m3?mn.left:W,yS=hid?H-30:tlT-6;
  for(const a of AXM){const el=a.el,rl=a.rl;el.style.display='flex';rl.style.display=(big||wy)?'none':'flex';el.classList.toggle('exp',exp);el.classList.toggle('sm',big&&!exp);el.classList.toggle('wy',wfast);
   const w=el.offsetWidth,h=el.offsetHeight,d=DIR[a.k];let x,y,rx=0,ry=0,rw=0,rh=0;el.classList.toggle('lft',exp&&d[0]<-.5);
