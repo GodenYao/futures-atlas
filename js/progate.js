@@ -69,20 +69,56 @@ function apron(grp,site,ctx,scl,mat){const NS=144,NR=6,seed=(site.seed|0)||1505,
   for(let s=0;s<NSg;s++){const a=base+s*2,b=a+1,c=a+2,d=a+3;idx.push(a,b,c,b,d,c);}}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,4));g.setIndex(idx);g.computeVertexNormals();
  const m=new THREE.Mesh(g,mat);m.name='apron';grp.add(m);
- // outskirts (owner D5: outskirts thinning): low sheds / houses scattered outside the perimeter rail, density falling outward, an irregular
- // edge (same warped outline as the apron), kept off the four avenues; seated on the terrain. One instanced draw.
- if(ctx.mats&&ctx.mats.building){const R2=rng(seed*7+3),pl=[];let tries=0;while(pl.length<150&&tries++<2400){const a=R2()*Math.PI*2,ro=rOut(a)*.98,u=R2(),r=PR+.4+(ro-PR-.4)*Math.pow(u,1.35);
-   if(R2()>Math.pow(1-(r-PR)/(ro-PR),1.3))continue;let ok=1;for(let k=0;k<4;k++){let da=Math.abs(((a-k*Math.PI/2)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI);if(da*r<1.3)ok=0;}
-   for(const q of pl)if(Math.hypot(q[0]-Math.cos(a)*r,q[1]-Math.sin(a)*r)<1.05)ok=0;if(ok)pl.push([Math.cos(a)*r,Math.sin(a)*r,a]);}
-  // r5 T (vision: 'tilted cubes / orange shards hovering in fog'): every shed is seated on the LOWEST terrain point under its footprint
-  // and its height covers the slope (no floating low side), lower + darker (k .24-.32, was .36-.50), and they thin out past the apron edge.
-  const bx=new THREE.BoxGeometry(1,1,1).toNonIndexed();bx.translate(0,.5,0);const cc=new Float32Array(bx.attributes.position.count*3).fill(1);bx.setAttribute('color',new THREE.BufferAttribute(cc,3));
-  const im=new THREE.InstancedMesh(bx,ctx.mats.building,pl.length),M4=new THREE.Matrix4(),q=new THREE.Quaternion(),s=new THREE.Vector3(),p=new THREE.Vector3(),cl=new THREE.Color();
-  pl.forEach((v,i)=>{const w=.5+R2()*.55,d=.42+R2()*.4,ry=-v[2]+(R2()-.5)*.5,h=.3+R2()*.32*(1-Math.min(1,(Math.hypot(v[0],v[1])-PR)/8)),c=Math.cos(ry),sn=Math.sin(ry);
-   let lo=1e9,hi=-1e9;for(const e of[[-.5,-.5],[.5,-.5],[-.5,.5],[.5,.5],[0,0]]){const lx=e[0]*w,lz=e[1]*d,ty=surf(v[0]+lx*c+lz*sn,v[1]-lx*sn+lz*c);lo=Math.min(lo,ty);hi=Math.max(hi,ty);}
-   q.setFromAxisAngle(new THREE.Vector3(0,1,0),ry);M4.compose(p.set(v[0],lo-.12,v[1]),q,s.set(w,h+(hi-lo)+.12,d));im.setMatrixAt(i,M4);
-   const k=.24+R2()*.08;im.setColorAt(i,cl.setRGB(k*1.02,k,k*1.06));});
-  im.name='pc_outskirts';if(im.instanceColor)im.instanceColor.needsUpdate=true;grp.add(im);}
+ // A continuous footpath links the four gate roads, with planted pockets on the outer bends.
+ if(ctx.mats&&ctx.mats.building){
+  const rnd=rng(seed*7+3),p=[],c=[],lamps=[];
+  function tri(a,b,d,color){
+   p.push(...a,...b,...d);c.push(...color,...color,...color);
+  }
+  function quad(a,b,d,e,color){tri(a,b,d,color);tri(a,d,e,color);}
+  const track=a=>22.83+.52*Math.sin(a*7+ph[0])+.35*Math.sin(4*a+ph[1]);
+  const point=(a,r,dy)=>{const x=r*Math.cos(a),z=r*Math.sin(a);return [x,surf(x,z)+dy,z];};
+  function grove(a,r,size){
+   const [x,y,z]=point(a,r,0),h=size*(.93+.21*rnd()),w=size*(.26+.12*rnd());
+   const color=[[.105,.24,.175],[.16,.30,.19],[.25,.33,.18],[.1,.21,.21]][Math.floor(rnd()*4)];
+   const at=(i,d,b)=>[x+Math.cos(a+i*Math.PI/2)*d,y+b,z+Math.sin(a+i*Math.PI/2)*d];
+   for(let i=0;i<4;i++){
+    quad(at(i+1,.044,-.16),at(i,.044,-.16),at(i,.035,h*.52),at(i+1,.035,h*.52),[.16,.11,.085]);
+    const l=at(i,w,h*.57),m=at(i+1,w,h*.57),u=at(i+.28,w*.73,h*.86),v=at(i+1.28,w*.73,h*.86);
+    tri(l,m,[x,y+h*.32,z],color);quad(m,l,u,v,color);tri(v,u,[x+.04,y+h,z],color);
+   }
+  }
+  for(let gate=0;gate<4;gate++){
+   const start=gate*Math.PI/2;
+   const edge=(i,offset,dy)=>{const a=start+.021+i*(Math.PI/2-.042)/52;return point(a,track(a)+offset,dy)};
+   for(let i=0;i<52;i++){
+    const band=(u,v,h,tint)=>quad(edge(i,u,h),edge(i+1,u,h),edge(i+1,v,h),edge(i,v,h),tint);
+    band(-.19,.19,.063,[.49,.43,.34]);
+    band(-.36,-.19,.053,[.13,.24,.17]);band(.19,.37,.053,[.13,.24,.17]);
+    if(i%6===3){
+     const [x,y,z]=edge(i,.29,0);
+     for(let j=0;j<4;j++){
+      const f=(j,h,w)=>[x+Math.cos(j*Math.PI/2)*w,y+h,z+Math.sin(j*Math.PI/2)*w];
+      quad(f(j+1,-.04,.031),f(j,-.04,.031),f(j,.39,.031),f(j+1,.39,.031),[.12,.14,.16]);
+     }
+     lamps.push([x,y+.41,z]);
+    }
+   }
+   for(let j=0;j<9;j++){
+    const a=start+.101+j*.169+.04*rnd(),outer=j%3!==0;
+    const count=3+Math.floor(rnd()*3);for(let i=0;i<count;i++){
+     const ang=a+(i-1.5)*.028;
+     const r=outer?track(ang)+.77+rnd()*Math.min(2.25,Math.max(.2,rOut(ang)-track(ang)-1)):Math.max(21.81,track(ang)-.72-rnd()*.52);
+     if(Math.abs(r-track(ang))>.56)grove(ang,r,.78+.81*rnd());
+    }
+   }
+  }
+  const g2=new THREE.BufferGeometry();g2.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g2.setAttribute('color',new THREE.Float32BufferAttribute(c,3));g2.computeVertexNormals();
+  const park=new THREE.Mesh(g2,ctx.mats.building);park.name='pc_greenbelt';grp.add(park);
+  const light=new THREE.InstancedMesh(new THREE.BoxGeometry(.105,.075,.105),new THREE.MeshBasicMaterial({color:0xffca82}),lamps.length);
+  lamps.forEach(([x,y,z],i)=>light.setMatrixAt(i,new THREE.Matrix4().makeTranslation(x,y,z)));
+  light.name='pc_path_lights';grp.add(light);
+ }
  return m;}
 FA.PROGATE={build(site,ctx){const PC=FA.PROCITY;if(!PC||typeof PC.build!=='function')throw new Error('FA.PROCITY missing');
  const t0=performance.now(),near=new THREE.Group();near.name='gatekeeper_near';
