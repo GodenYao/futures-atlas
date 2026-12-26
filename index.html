@@ -4941,10 +4941,96 @@ const nlGlow=(v,on)=>{if(typeof NOWL==='undefined')return;const s=on>.01?`0 0 0 
  // Self-destruction crater wall (steep ground r < ~9.5 u). Depth-tested (cities / ridges occlude it), normal alpha blending (no additive
  // white), colour = the two allowed hues. Strength k = .45 + .55*sqrt(share/12 %) (clearly visible at ~2 %, capped); slow upward-flowing
  // light bands + a soft shimmer; reduced motion = static glow. Fog fades it only half-way so the far west cliff still reads at world zoom.
- const CGU={uT:{value:0},uS:{value:new THREE.Vector2(0,0)},uA:{value:1},uM:{value:1},uFN:{value:1e4},uFF:{value:2e4},
+ const CGU={uCenter:{value:new THREE.Vector2(CRX,CRZ)},uT:{value:0},uS:{value:new THREE.Vector2(0,0)},uA:{value:1},uM:{value:1},uFN:{value:1e4},uFF:{value:2e4},
   uC0:{value:new THREE.Vector3(127/255,201/255,139/255)},uC1:{value:new THREE.Vector3(227/255,112/255,95/255)}};
  const CGV='attribute float aK,aM,aSoft;varying float vK,vM,vD,vY,vSoft;varying vec2 vW;void main(){vec4 wp=modelMatrix*vec4(position,1.);vW=wp.xz;vY=wp.y;vK=aK;vM=aM;vSoft=aSoft;vec4 mv=viewMatrix*wp;vD=-mv.z;gl_Position=projectionMatrix*mv;}';
- const CGF=`vec4 valleyLight(vec2 world, float mask, float time, float strength){
+ const fireCode=`float ashHash(vec2 q){
+ vec3 p=fract(vec3(q.xyx)*vec3(.1031,.103,.0973));p+=dot(p,p.yzx+33.33);
+ return fract((p.x+p.y)*p.z);
+}
+float emberNoise(vec2 p){
+ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
+ return mix(mix(ashHash(i),ashHash(i+vec2(1.,0.)),f.x),mix(ashHash(i+vec2(0.,1.)),ashHash(i+vec2(1.)),f.x),f.y);
+}
+float charCracks(vec2 p){
+ vec2 cell=floor(p);vec2 d=vec2(12.);
+ for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+  vec2 v=cell+vec2(float(i),float(j));
+  vec2 a=v+.18+.64*vec2(ashHash(v),ashHash(v+23.))-p;float r=dot(a,a);
+  d=vec2(min(d.x,r),min(d.y,max(d.x,r)));
+ }
+ return d.y-d.x;
+}
+vec4 coals(vec2 p,float mask,float t,float s){
+ float r=length(p),grain=emberNoise(p*2.3),warp=emberNoise(p*1.04);
+ float d=abs(r-4.85+.83*(warp-.5)+.37*(grain-.5));
+ float pulse=.5+.5*sin(r*2.-t*1.38+warp*3.4);
+ float heat=emberNoise(.66*p+vec2(.13*t,-.17*t));
+ float rim=exp(-1.03*d*d);
+ float bed=exp(-.36*d);
+ float fracture=charCracks(p*.77+.16*grain+.24*warp);
+ float veins=(1.-smoothstep(.009,.064,fracture))*smoothstep(.18,.51,heat+.19*grain);
+ float core=.19*rim*pulse+veins*(.28+.72*bed)+rim*(.12+.62*heat+.17*pulse)*(.51+.59*smoothstep(.28,.72,warp));
+ float hot=clamp(core,0.,1.);
+ vec3 light=mix(vec3(.46,.035,.043),vec3(.99,.19,.049),smoothstep(.02,.78,hot));
+ light+=vec3(.16,.51,.16)*smoothstep(.71,1.21,core);
+ float alpha=(.11+.19*bed+.24*heat+.44*hot+.26*veins)*s*mask*(1.-smoothstep(9.,10.9,r));
+ return vec4(light,min(.96,alpha));
+}
+vec4 plume(vec3 uv,float t,float s){
+ float h=uv.y,layer=uv.z,angle=uv.x*6.2831853;
+ float x=uv.x*28.+layer*5.7;
+ float y=h*4.4-t*1.32;
+ float wind=emberNoise(vec2(x*.67,y*.56));
+ float wobble=sin(x*1.57+t*2.1-h*9.)*.09+sin(x*.92-t*1.32)*.06;
+ vec2 p=vec2(x-(.35+wind)*h+wobble,y+layer*1.6);
+ float broad=emberNoise(p*vec2(.84,.74));
+ float fine=emberNoise(p*vec2(2.87,1.52)+broad*1.79);
+ float fleck=emberNoise(p*vec2(6.7,3.3)+fine);
+ float cluster=.53+.27*sin(5.*angle+.45*sin(t*1.35))+.19*sin(9.*angle+t*.68)+.13*cos(12.*angle-1.3*t);
+ float coverage=smoothstep(.46,.94,cluster);
+ float turbulence=.57*broad+.29*fine+.14*fleck;
+ float root=smoothstep(.0,.075,h);
+ float heat=turbulence+.29*coverage-.09-h*(1.15+.38*layer);
+ float tongues=smoothstep(.035,.16,heat);
+ float light=smoothstep(.13,.42,heat);
+ float core=smoothstep(.36,.63,heat);
+ float halo=exp(-max(0.,-heat)*9.)*(1.-h);
+ vec3 flame=mix(vec3(.95,.042,.009),vec3(1.,.38,.025),light);
+ flame=mix(flame,vec3(1.,.86,.32),core);
+ vec3 c=mix(vec3(.85,.037,.017),flame,tongues);
+ float alpha=(.22*halo+(.57+.31*light)*tongues)*(.035+.65*coverage);
+ vec2 grid=vec2((x-.77*h)*3.8,h*6.-t*1.32);
+ float id=ashHash(floor(grid));
+ vec2 q=fract(grid)-.5;
+ q.x+=.19*sin(id*78.+t*3.+h*14.);
+ float spark=step(.78,id)*(1.-smoothstep(.03,.17,length(q*vec2(1.,.54))))*smoothstep(.14,.44,h);
+ c=mix(c,vec3(1.,.76,.29),spark);
+ float fade=root*(1.-smoothstep(.73,1.,h))*(1.-.36*layer);
+ return vec4(c,fade*min(.98,(alpha+spark*.88)*s));
+}
+`;
+function emberCrown(U){
+ const p=[],uv=[],idx=[],n=208,rows=10;
+ for(let layer=0;layer<2;layer++)for(let i=0;i<=n;i++){
+  const a=i/n*Math.PI*2,c=Math.cos(a),b=Math.sin(a),r=4.85-layer*(.76+.33*Math.sin(5*a))+.19*Math.sin(7*a)+.13*Math.cos(12*a);
+  const x=CRX+r*c,z=CRZ+r*b,y=hMesh(x,z);
+  for(let k=0;k<=rows;k++){
+   const h=k/rows,v=p.length/3;
+   p.push(x+.55*h+.22*h*c,y-.32+h*(3.3-layer*.85+.62*Math.sin(5*a)+.43*Math.sin(13*a)),z+.13*h*b);
+   uv.push(i/n,h,layer);
+   if(i&&k)idx.push(v-rows-2,v-1,v,v-rows-2,v,v-rows-1)
+  }
+ }
+ const g=new THREE.BufferGeometry();
+ g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('aFire',new THREE.Float32BufferAttribute(uv,3));g.setIndex(idx);
+ const mat=new THREE.ShaderMaterial({uniforms:U,side:THREE.DoubleSide,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+ vertexShader:'attribute vec3 aFire;varying vec3 vFire;void main(){vFire=aFire;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:'uniform float uT,uA,uM;uniform vec2 uS;varying vec3 vFire;'+fireCode+'void main(){vec4 c=plume(vFire,uT*uM,uS.y);gl_FragColor=vec4(c.rgb,c.a*uA);}'});
+ mat.forceSinglePass=true;
+ const mesh=new THREE.Mesh(g,mat);mesh.name='ember_crown';mesh.renderOrder=5;return mesh;
+}
+const CGF=fireCode+`uniform vec2 uCenter;vec4 valleyLight(vec2 world, float mask, float time, float strength){
  float f=(world.y+23.)*.365+time*.19;
  float wave=.5+.5*sin(f+.52*sin(f*2.4-time*.57)+world.x*.105+7.25);
  float soft=.5+.5*sin(world.y*.94+.33*world.x-time*.32);
@@ -4955,13 +5041,10 @@ const nlGlow=(v,on)=>{if(typeof NOWL==='undefined')return;const s=on>.01?`0 0 0 
 uniform float uT,uA,uM,uFN,uFF;uniform vec2 uS;uniform vec3 uC0,uC1;varying float vK,vM,vD,vY,vSoft;varying vec2 vW;
 void main(){float s=vK<.5?uS.x:uS.y;if((vK<.5?vSoft:vM)<.001||s<.001)discard;vec3 c=vK<.5?uC0:uC1;
  if(vK<.5){gl_FragColor=valleyLight(vW,vSoft,uT*uM,s*uA);return;}
- float ph=vY*.62+.5*sin(vW.x*.31+vW.y*.23)+.3*sin(vW.x*.9-vW.y*.7)-uT*(.16+.2*s);
- float b=pow(.5+.5*sin(ph*6.2832),3.);float sh=.5+.5*sin(vW.x*1.7+vW.y*1.3+uT*.9)*sin(vW.x*.8-vW.y*1.9-uT*.6);
- float k=mix(.42,b*.75+sh*.25,uM);float fog=1.-.5*smoothstep(uFN,uFF,vD);
- float a=vM*s*(.34+.5*k)*fog*uA;if(a<.004)discard;gl_FragColor=vec4(c*(.82+.28*k),min(a,.8));}`;
+ gl_FragColor=coals(vW-uCenter,vM,uT*uM,s*uA);}`;
  const CGM=new THREE.ShaderMaterial({uniforms:CGU,vertexShader:CGV,fragmentShader:CGF,transparent:true,depthWrite:false,depthTest:true,
   polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
- let curtain=null,cgMesh=null;B.cgS={reversion:0,selfdestruct:0};
+ let crown=null,curtain=null,cgMesh=null;B.cgS={reversion:0,selfdestruct:0};
  const cgBuild=()=>{if(!B.cfE)B.cfE=cfEdges();const Pp=[],Kk=[],Mm=[],Soft=[],I=[],grd=(X,Z)=>{const e=.5;return Math.hypot(hMesh(X+e,Z)-hMesh(X-e,Z),hMesh(X,Z+e)-hMesh(X,Z-e))/(2*e);};
   const sm=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
   const grid=(x0,x1,z0,z1,st,k,mf)=>{const nx=Math.round((x1-x0)/st),nz=Math.round((z1-z0)/st),b0=Pp.length/3,M=[];
@@ -4984,12 +5067,12 @@ void main(){float s=vK<.5?uS.x:uS.y;if((vK<.5?vSoft:vM)<.001||s<.001)discard;vec
   grid(CRX-11,CRX+11,CRZ-11,CRZ+11,.35,1,(X,Z,g)=>{const r=Math.hypot(X-CRX,Z-CRZ),face=sm(.18,.7,g),rim=.5*Math.exp(-Math.pow((r-6.6*CRK)/(1.4*CRK),2));return clamp(Math.max(face,rim)*(1-sm(8*CRK+1.5,10.5,r)),0,1);});
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(Pp),3));g.setAttribute('aK',new THREE.BufferAttribute(new Float32Array(Kk),1));
   g.setAttribute('aM',new THREE.BufferAttribute(new Float32Array(Mm),1));g.setAttribute("aSoft",new THREE.BufferAttribute(new Float32Array(Soft),1));g.setIndex(I);g.computeBoundingSphere();
-  cgMesh=new THREE.Mesh(g,CGM);cgMesh.renderOrder=2;cgMesh.name='b4cliffglow';SC.add(cgMesh);B.cgMesh=cgMesh;if(E.length>2){curtain=makeVeil(E,CGU);SC.add(curtain);}
+  cgMesh=new THREE.Mesh(g,CGM);cgMesh.renderOrder=2;cgMesh.name='b4cliffglow';SC.add(cgMesh);B.cgMesh=cgMesh;crown=emberCrown(CGU);SC.add(crown);if(E.length>2){curtain=makeVeil(E,CGU);SC.add(curtain);}
   B.cgGeo={verts:Pp.length/3,tris:I.length/3,pts:Pp.filter((v,i)=>i%3===0).length};B.cgPts=[];for(let i=0;i<Mm.length;i++)if(Mm[i]>.45&&i%3===0)B.cgPts.push([Pp[i*3],Pp[i*3+1],Pp[i*3+2],Kk[i]]);};
  ANIM.push(()=>{if(!TER_BUILT)return;if(!cgMesh)cgBuild();const sh=cfSh(),wv=view==='world'||view==='basin';
   for(const id of CLF){const v=sh[id]||0,k=v>.05?.45+.55*clamp(Math.sqrt(v/12),0,1):0;B.cgS[id]+=(k-B.cgS[id])*(RMOT?.12:1);}
   CGU.uS.value.set(B.cgS.reversion||0,B.cgS.selfdestruct||0);CGU.uT.value=RMOT?performance.now()/1000:0;CGU.uM.value=RMOT?1:0;CGU.uA.value=wv?1:.35;
-  if(SC.fog){CGU.uFN.value=SC.fog.near;CGU.uFF.value=SC.fog.far;}cgMesh.visible=!B.cgOff;if(curtain)curtain.visible=cgMesh.visible;
+  if(SC.fog){CGU.uFN.value=SC.fog.near;CGU.uFF.value=SC.fog.far;}cgMesh.visible=!B.cgOff;crown.visible=cgMesh.visible&&CGU.uS.value.y>.001;if(curtain)curtain.visible=cgMesh.visible;
   B.cf={reversion:{share:+(sh.reversion||0).toFixed(2),k:+B.cgS.reversion.toFixed(3)},selfdestruct:{share:+(sh.selfdestruct||0).toFixed(2),k:+B.cgS.selfdestruct.toFixed(3)},geo:B.cgGeo};B.cfT=performance.now()/1000;});
  // screen bbox of each cliff's glowing face (mask > .45 vertices, in view) - for the luminance test
  B.cgBox=()=>{const W=innerWidth,H=innerHeight,R={};for(const k of[0,1]){const V=(B.cgPts||[]).filter(p=>p[3]===k).map(p=>proj(p[0],p[1],p[2])).filter(q=>q[2]&&q[0]>=0&&q[0]<=W&&q[1]>=0&&q[1]<=H);
