@@ -624,6 +624,69 @@ function nfLot(B,l){if(l.nfd)return;l.nfd=1;const T=B.T,L=B.L,R=T.R,n0=+T.P.nf0|
  const st=Math.round(4+3*Math.pow(1-f,.8)*(.55+.45*hash2(l.seed*.13,2.9)));l.st=Math.max(l.st,st);l.kind='mid';   // r6 N v2: podiums 4-7 so the towers stand clear
  l.nf=hash2(l.seed*.53,4.7)<.45?'pv':'pod';}
 function nfDeco(B,l,S,mid,y0,y1,wc){const T=B.T,b=S.building,ry=l.ry,hd=l.d/2;
+ // Different structural systems on the four high-rise lots. Keep the flight envelopes clear.
+ if(!mid&&l.tw&&l.nf==='pv'){
+  const steel=hex('#9EAFB4',T.A),ink=hex('#233643',T.A),brass=hex('#C8935B',T.A),ivory=hex('#DACFB9',T.A);
+  const mast=l.tw==='mast',step=l.tw==='step',crown=l.tw==='crown',twin=l.tw==='twin';
+  function belt(y,w,d,h,col){box(b,l.x,y,l.z,w,h,d,ry,col)}
+  for(let k=0;k<4;k++){
+   const a=ry+k*PI/2,w=k%2?l.d:l.w,d=(k%2?l.w:l.d)/2;
+   function p(u,y,v){const [x,z]=rotP(u,d+v,a);return[l.x+x,y,l.z+z]}
+   function face(u,y,width,height,v,col,g=b){
+    quad(g,p(u-width/2,y,v),p(u+width/2,y,v),p(u+width/2,y+height,v),p(u-width/2,y+height,v),col,null)
+   }
+   for(let j=1;j<l.st;j++){
+    const h=y0+j*STOREY;
+    face(0,h,w,.043,.028,ink);
+    face(0,h+.043,w,.014,.029,steel);
+    for(let m=-1;m<=1;m++){
+     const lit=hash2(j*19+k,l.seed+7*m)>.81;
+     face(m*w*.3,h+.082,w*.225,.135,.031,lit?em(B,'#FFDA9A',.51):hex((j+k)%3?'#284656':'#395C6D',T.A),lit?S.light:b);
+    }
+   }
+   for(const side of [-1,1]){
+    const u=side*(w/2-.018);
+    strut(b,p(u,y0+.12,.04),p(u,y1,.04),.041,crown?brass:steel);
+    if(step)for(let j=1;j<=2;j++)strut(b,p(u*j*.33,y0+.28,.046),p(u*j*.33,y1,.046),.021,ivory);
+   }
+   if(mast){
+    for(let j=0;j<5;j++)for(const side of [-1,1]){
+     const v=j%2?1:-1;
+     strut(b,p(side*w*.47,y0+.32+j*1.28,.053),p(-side*w*.47,y0+.32+(j+1)*1.28,.053),.027,side===v?steel:ivory);
+    }
+    for(const sign of [-1,1])strut(b,p(sign*.35,y1,.01),p(sign*.44,y1+.35,.265),.042,steel);
+   }
+   if(crown){
+    for(const u of [-.4,-.2,0,.2,.4])strut(S.metal,p(u,y1+.105,-.066),[l.x,y1+1.025,l.z],.016,brass);
+   }
+  }
+  for(let j=mast?5:4;j<l.st;j+=mast?4:5){
+   const y=y0+j*STOREY;
+   belt(y-.04,l.w+.135,l.d+.135,.064,twin?ivory:ink);
+   belt(y+.024,l.w+.14,l.d+.14,.025,crown?brass:steel);
+   if(twin)for(const side of [-1,1])for(const end of [-1,1]){
+    const [u,v]=rotP(side*.47,end*.45,ry);
+    cyl(S.foliage,l.x+u,y+.05,l.z+v,.112,.069,.15,6,hex('#62824A',T.A),true);
+   }
+  }
+  if(step)for(const [n,scale] of [[0,1],[3,.7],[5,.42]]){
+   belt(y1+n*STOREY,l.w*scale+.1,l.d*scale+.1,.07,ivory);
+   belt(y1+n*STOREY+.07,l.w*scale+.037,l.d*scale+.037,.035,brass);
+  }
+  if(step)for(let j=0;j<5;j++){
+   const width=j<3?.7:.42;
+   belt(y1+j*STOREY+.17,l.w*width+.018,l.d*width+.018,.102,ink);
+   for(const side of [-1,1]){
+    const [x,z]=rotP(side*.09,side*(l.d*width/2+.014),ry);
+    box(S.light,l.x+x,y1+j*STOREY+.18,l.z+z,.079,.076,.01,ry,em(B,PAL.lamp,.32));
+   }
+  }
+  if(twin)for(let i=0;i<5;i++){
+   const [u,v]=rotP(l.w*.27,0,ry);
+   box(b,l.x+u,y1+i*STOREY,l.z+v,l.w*.47,.046,l.d*.98,ry,ivory);
+   box(b,l.x+u,y1+i*STOREY+.115,l.z+v,l.w*.465,.124,l.d*.935,ry,ink);
+  }
+ }
  if(l.nf==='pod')return;
  if(l.nf==='pv'){const tw=l.tw,W={lit:T.P.lit*1.1,seed:l.seed+7,bay:.18},x=l.x,z=l.z,cb=em(B,PAL.cool,mid?.26:.32);
   if((tw||(l.st>=8&&l.seed%3!==1))&&tw!=='crown')for(const sd of[-1,1]){const o=rotP(0,sd*(hd+.012),ry);box(S.light,x+o[0],y1-.2,z+o[1],l.w*.86,.045,.012,ry,cb);}
@@ -1999,16 +2062,68 @@ function nearFuture(B,S,mid){const T=B.T,L=B.L,R=T.R,THREE=T.THREE;
   box(S.metal,mx,r.y-.14,mz,len,.12,.36,ry,cc,null,tone(cc,1.05));
   for(const sd of[-1,1]){const o=rotP(0,sd*.186,ry);box(S.light,mx+o[0],r.y-.1,mz+o[1],len,.03*ls,.012,ry,em(B,PAL.cool,mid?.2:.24));}
   for(const p of q){const gy=T.yl(p[0],p[1]);box(S.metal,p[0],gy-.1,p[1],.13*ls,r.y-.14-gy+.1,.13*ls,ry,cc);if(!mid)box(S.metal,p[0],r.y-.22,p[1],.22,.08,.48,ry,cc);}
-  const sx=r.ox,sz=r.oz;for(const sd of[-1,1]){const o=rotP(0,sd*.38,ry);box(S.metal,sx+o[0],r.y-.18,sz+o[1],2.3,.1,.34,ry,pd,null,tone(cc,.9));}
-  box(S.metal,sx,r.y+.62,sz,2.5,.05,1.16,ry,dk,null,pd);box(S.light,sx,r.y+.6,sz,2.2,.02,.05,ry,em(B,PAL.lamp,.5));
-  if(!mid)for(const c of C4){const o=rotP(c[0]*1.05,c[1]*.54,ry);box(S.metal,sx+o[0],r.y-.18,sz+o[1],.04,.8,.04,ry,dk);}}
+  // Two public platforms and a ribbed daylight roof, open at both ends.
+  const enamel=hex('#1B5558',T.A),trim=hex('#DED1AE',T.A),amber=hex('#DC8B36',T.A);
+  const pt=(u,h,v)=>{const [x,z]=rotP(u,v,ry);return[r.ox+x,r.y+h,r.oz+z]};
+  const piece=(u,h,v,w,d,l,col,buf=S.metal)=>box(buf,...pt(u,h,v),w,d,l,ry,col);
+  const n=mid?6:14,arch=(u,j)=>pt(u,.56+.47*Math.sin(j*PI/n),.674*Math.cos(j*PI/n));
+  for(const side of [-1,1]){
+   piece(0,-.18,side*.427,3.94,.154,.438,cc);
+   piece(0,.53,side*.625,4,.09,.09,enamel);
+   if(mid)continue;
+   piece(0,-.025,side*.24,3.94,.012,.046,amber);
+   piece(0,-.109,side*.655,3.94,.055,.033,enamel);
+   piece(0,.507,side*.601,3.86,.022,.038,em(B,'#FFCC8F',.68),S.light);
+   piece(0,-.02,side*.112,len,.014,.024,dk);
+   for(let k=-5;k<=5;k++){
+    const u=.38*k;
+    piece(u,-.03,side*.624,.039,.607,.039,enamel);
+    for(const d of [-1,1])strut(S.metal,pt(u,.32,side*.624),pt(u+d*.176,.54,side*.624),.018,trim);
+    if(k<5)piece(u+.19,.13,side*.624,.38,.019,.021,trim);
+    if(k%3!==0)citizen(S.foliage,...pt(u+.05,-.021,side*.43),ry+(side===1?PI:0),trim,false,.86);
+   }
+  }
+  for(let j=0;j<n;j++){
+   const a=arch(-1.99,j),e=arch(1.99,j),f=arch(1.99,j+1),g=arch(-1.99,j+1);
+   const col=j===0||j===n-1?enamel:hex(j%2?'#588687':'#396F78',T.A);
+   quadUp(S.metal,a,e,f,g,col);
+   if(!mid){
+    for(let k=-5;k<=5;k++)strut(S.metal,arch(k*.396,j),arch(k*.396,j+1),.026,k%5===0?trim:enamel);
+    strut(S.metal,a,e,.012,dk);
+   }
+  }
+  if(!mid)for(const side of [-1,1]){
+   const u=side*2;
+   piece(u,.56,0,.058,.048,1.34,trim);
+   for(let j=-3;j<=3;j++)strut(S.metal,pt(u,.56,0),arch(u,n/2+j*1.6),.017,trim);
+   const dial=(i,d)=>pt(u+side*d,.697+.141*Math.cos(i*TAU/20),.141*Math.sin(i*TAU/20));
+   for(let j=0;j<20;j++){
+    const a=dial(j,.053),e=dial(j+1,.053),o=pt(u+side*.053,.697,0);
+    tri(S.light,o,a,e,em(B,'#FFE3A3',.64));tri(S.light,o,e,a,em(B,'#FFE3A3',.64));
+    strut(S.metal,a,e,.019,amber);
+   }
+   for(const j of [3,17])strut(S.metal,pt(u+side*.06,.697,0),dial(j,.06),.011,dk);
+  }
+ }
  // movers (instanced, 1 draw per kind and tier): eVTOL body + nav lights share matrices; light trails; drones + blinking lights; train
  // r6 N v2 (vision: the X-quads read as 'drones', not air taxis): winged passenger eVTOL - fuselage with a lit cabin band, dark
  // canopy, high wing with 4 rotors + 2 canard rotors, tail boom + fin; ~1.1 u long
- const pb=buf(),bdy=hex('#B4B8BE',T.A),rt=hex('#5A6068',T.A);box(pb,0,0,0,1.0,.3,.34,0,bdy,null,tone(bdy,1.06));box(pb,.24,.2,0,.4,.12,.3,0,hex('#2E3A48',T.A));
- box(pb,-.05,.28,0,.3,.04,1.6,0,bdy);box(pb,-.66,.1,0,.42,.08,.09,0,bdy);box(pb,-.84,.18,0,.14,.26,.04,0,tone(bdy,.9));
+ const pb=buf(),bdy=hex('#B4B8BE',T.A),rt=hex('#5A6068',T.A);if(mid)box(pb,0,0,0,1,.3,.34,0,bdy);
+ else{
+  // Bob cabin and windshield, triangulated in Blender.
+  const shells=[[[-436,67,126,-484,121,126,-484,121,-126,-436,67,-126,380,18,-126,380,18,126,-371,37,126,-371,37,-126,545,98,126,545,98,-126,564,154,126,566,151,126,566,151,-126,564,154,-126,290,318,-126,290,318,126,515,207,126,515,207,-126,-310,318,-126,-310,318,126,-474,254,126,-474,254,-126,-510,189,-126,-510,189,126,-510,201,126,-510,201,-126,-303,279,-165,308,279,-165,513,178,-165,530,134,-165,372,57,-165,-405,77,-165,-471,151,-165,-471,213,-165,-471,213,165,-471,151,165,-405,77,165,372,57,165,530,134,165,513,178,165,308,279,165,-303,279,165,-496,154,-140,-494,148,-140,-494,148,140,-496,154,140,-411,56,-140,-492,151,-144,-407,59,-147,-492,151,144,-411,56,140,-407,59,147,-403,52,140,-403,52,-140,535,185,-141,535,185,141],[0,1,2,0,2,3,4,5,6,4,6,7,8,5,4,8,4,9,10,11,12,10,12,13,14,15,16,14,16,17,18,19,15,18,15,14,20,19,18,20,18,21,22,23,24,22,24,25,33,26,27,27,28,29,29,30,31,31,32,33,33,27,29,29,31,33,41,34,35,35,36,37,37,38,39,39,40,41,41,35,37,37,39,41,45,23,22,22,42,43,43,2,1,1,44,45,45,22,43,43,1,45,48,46,3,3,2,43,43,47,32,32,31,48,48,3,43,43,32,48,25,33,32,32,47,42,42,22,25,32,42,25,51,36,35,35,49,44,44,1,0,0,50,51,51,35,44,44,0,51,49,35,34,34,24,23,23,45,49,34,23,49,53,7,6,6,52,50,50,0,3,3,46,53,53,6,50,50,3,53,30,4,7,7,53,48,48,31,30,7,48,30,6,5,37,37,36,51,51,52,6,37,51,6,9,4,30,9,30,29,38,37,5,38,5,8,12,11,8,12,8,9,54,13,12,12,29,28,12,28,54,38,11,10,10,55,39,10,39,38,55,10,13,13,54,17,17,16,55,13,17,55,14,17,54,54,28,27,54,27,14,40,39,55,55,16,15,55,15,40,14,27,26,14,26,18,40,15,19,40,19,41,18,26,33,18,33,21,41,19,20,41,20,34,20,21,25,20,25,24,47,43,42,49,45,44,48,53,46,21,33,25,52,51,50,34,20,24,12,9,29,11,38,8]],[[544,190,155,236,190,155,236,190,-155,544,190,-155,323,319,-155,323,319,155,546,198,155,546,198,-155,236,319,155,236,319,-155,220,206,-155,220,206,155,220,303,155,220,303,-155,319,303,-171,497,206,-171,236,206,-171,236,303,-171,236,303,171,236,206,171,497,206,171,319,303,171],[0,1,2,0,2,3,4,5,6,4,6,7,8,5,4,8,4,9,10,11,12,10,12,13,14,15,16,14,16,17,18,19,20,18,20,21,2,1,11,2,11,10,3,2,16,3,16,15,17,16,10,17,10,13,20,19,1,20,1,0,19,18,12,19,12,11,7,6,0,7,0,3,7,15,14,7,14,4,20,6,5,20,5,21,4,14,17,4,17,9,21,5,8,21,8,18,8,9,13,8,13,12,16,2,10,1,19,11,7,3,15,9,17,13,0,6,20,18,8,12]]];
+  for(const [i,[v,f]] of shells.entries()){
+   const p=[];for(let j=0;j<v.length;j+=3)p.push([v[j]/1000,v[j+1]/1000,v[j+2]/1000]);
+   for(let j=0;j<f.length;j+=3)tri(pb,p[f[j]],p[f[j+1]],p[f[j+2]],i?hex('#193848',T.A):bdy);
+  }
+  for(const sd of [-1,1]){
+   box(pb,-.094,.081,sd*.166,.61,.049,.012,0,hex('#186B70',T.A));
+   for(let j=0;j<3;j++)box(pb,-.27+j*.18,.11,sd*.179,.022,.12,.015,0,rt);
+  }
+ }
+ box(pb,-.05,.30,0,.3,.04,1.6,0,bdy);box(pb,-.66,.1,0,.42,.08,.09,0,bdy);box(pb,-.84,.18,0,.14,.26,.04,0,tone(bdy,.9));
  for(const zr of[-.74,-.4,.4,.74])cyl(pb,-.05,.34,zr,.17,.17,.02,10,rt,rt);for(const zr of[-.3,.3]){box(pb,.46,.12,zr*.8,.12,.03,.32,0,bdy);cyl(pb,.46,.17,zr*1.3,.13,.13,.02,10,rt,rt);}
- const k2=mid?2.4:1.6,lb=buf();box(lb,.02,.11,0,.62,.1,.35,0,em(B,PAL.lamp,.55));for(const sd of[-1,1])box(lb,-.05,.3,sd*.8,.06*k2,.05*k2,.06*k2,0,em(B,sd>0?PAL.cool:PAL.lamp,.8));box(lb,-.9,.32,0,.05*k2,.05*k2,.05*k2,0,em(B,PAL.lamp,.8));
+ const k2=mid?2.4:1.6,lb=buf();box(lb,-.078,.13,0,.54,.078,.35,0,em(B,PAL.lamp,.55));for(const sd of[-1,1])box(lb,-.05,.3,sd*.8,.06*k2,.05*k2,.06*k2,0,em(B,sd>0?PAL.cool:PAL.lamp,.8));box(lb,-.9,.32,0,.05*k2,.05*k2,.05*k2,0,em(B,PAL.lamp,.8));
  const trb=buf();box(trb,0,0,0,.08*k2,.05*k2,.08*k2,0,em(B,PAL.lamp,.42));
  const db=buf();box(db,0,0,0,.16,.06,.16,0,hex('#5A6068',T.A));for(const c of C4)box(db,c[0]*.12,.05,c[1]*.12,.1,.012,.1,0,hex('#3A3E44',T.A));
  const dlb=buf();box(dlb,0,-.03,0,.07*k2,.05*k2,.07*k2,0,em(B,PAL.lamp,.7));
@@ -2017,7 +2132,9 @@ function nearFuture(B,S,mid){const T=B.T,L=B.L,R=T.R,THREE=T.THREE;
  const IM=(bb,mat,n,nm,list)=>{const m=new THREE.InstancedMesh(geomOf(T,bb),mat,n);m.name=nm;m.frustumCulled=false;(mid?B.extraMid:B.extra).push(m);list.push(m);return m;};
  IM(pb,B.M.metal,nT,'pt_evtol',NF.tx);IM(lb,B.M.light,nT,'pt_evtol_nav',NF.tx);IM(trb,B.M.light,nTr,'pt_evtol_trail',NF.trl);
  IM(db,B.M.metal,nD,'pt_drones',NF.drB);IM(dlb,B.M.light,nD,'pt_drone_lights',NF.drL);
- if(NF.rail){const tb=buf(),tl=buf(),bc=hex('#A4AAB0',T.A);for(let k=0;k<3;k++){box(tb,(k-1)*1.1,0,0,1.04,.3,.32,0,bc,null,tone(bc,1.05));box(tl,(k-1)*1.1,.12,0,.92,.12,.336,0,em(B,PAL.lamp,.62));box(tl,(k-1)*1.1,.3,0,.8,.012,.06,0,em(B,PAL.cool,.22));}
+ if(NF.rail){const tb=buf(),tl=buf(),bc=hex('#A4AAB0',T.A);for(let k=0;k<3;k++){box(tb,(k-1)*1.1,0,0,1.04,.3,.32,0,bc,null,tone(bc,1.05));box(tb,(k-1)*1.1,.044,0,1.045,.065,.329,0,hex('#146669',T.A));
+   const nw=mid?1:6;
+   for(let j=0;j<nw;j++)box(tl,(k-1)*1.1+((j+.5)/nw-.5)*.94,.131,0,.82/nw,.105,.336,0,em(B,PAL.lamp,.52));box(tl,(k-1)*1.1,.3,0,.8,.012,.06,0,em(B,PAL.cool,.22));}
   for(const sd of[-1,1])box(tl,sd*1.64,.05,0,.03,.07,.22,0,em(B,PAL.lamp,.7));
   const tm=new THREE.Mesh(geomOf(T,tb),B.M.metal),tlm=new THREE.Mesh(geomOf(T,tl),B.M.light);tm.name='pt_train';tlm.name='pt_train_lit';(mid?B.extraMid:B.extra).push(tm,tlm);NF.tr.push(tm,tlm);}
  if(NF.an)return;NF.an=1;   // one anim drives both tiers (the lists hold NEAR and MID meshes)
@@ -2026,7 +2143,7 @@ function nearFuture(B,S,mid){const T=B.T,L=B.L,R=T.R,THREE=T.THREE;
    if(p<.12)return[a.x,a.y+.02,a.z,yw,0];if(p>.88)return[e.x,e.y+.02,e.z,yw,0];
    const q=(p-.12)/.76,m=ss(.2,.8,q),y=q<.2?lerp(a.y+.02,h,ss(0,.2,q)):q>.8?lerp(h,e.y+.02,ss(.8,1,q)):h+.1*Math.sin(q*PI*3);return[lerp(a.x,e.x,m),y,lerp(a.z,e.z,m),yw,q>.04&&q<.96?1:0];}
   const i=j-nL,ph=((t/(84+14*i)+i*.33)%1+1)%1,s=(ph<.5?ss(0,.5,ph):1-ss(.5,1,ph))*2-1,c=cor(s*R*1.1,NF.cy+.5+i*.4,(i-1)*1.3);return[c[0],c[1],c[2],-NF.ca+(ph<.5?0:PI),1];};
- B.anims.push(t=>{const put=(ims,i,x,y,z,yaw,sc)=>{O.position.set(x,y,z);O.rotation.set(0,yaw,0);O.scale.setScalar(Math.max(sc,.001));O.updateMatrix();for(const m of ims)if(i<m.count)m.setMatrixAt(i,O.matrix);};
+ B.anims.push(t=>{if(T.site.rm)t=16.5;const put=(ims,i,x,y,z,yaw,sc)=>{O.position.set(x,y,z);O.rotation.set(0,yaw,0);O.scale.setScalar(Math.max(sc,.001));O.updateMatrix();for(const m of ims)if(i<m.count)m.setMatrixAt(i,O.matrix);};
   // r7 P (vision r7: taxis in flight 'small grey, read as drones', trails not seen): flying taxis x1.5, parked x1.25; soft nav-light
   // trail = 6 dots 1.1 s apart, shrinking 1.5 -> .35 (same .42 lamp emissive, below the .70 bloom threshold)
   for(let j=0;j<nL+nC;j++){const p=pos(j,t),fs=1.5;put(NF.tx,j,p[0],p[1],p[2],p[3],fs);for(let k=1;k<=NTR;k++){const q=pos(j,t-k*1.1);put(NF.trl,j*NTR+k-1,q[0],q[1]+.18,q[2],0,q[4]*p[4]*1.5*(1-k*.13));}}
@@ -2034,8 +2151,8 @@ function nearFuture(B,S,mid){const T=B.T,L=B.L,R=T.R,THREE=T.THREE;
   for(const L2 of[NF.drB,NF.drL])for(const m of L2){const n=m.count;for(let i=0;i<n;i++){const q=((t/55+i/n)%1+1)%1,sc=ss(0,.06,q)*(1-ss(.94,1,q)),d=(q*2-1)*R*1.4,ln=(i%2?.5:-.5),
    x=NF.K[0]+v[0]*d-v[1]*ln,z=NF.K[1]+v[1]*d+v[0]*ln,bl=L2===NF.drL?(((t*.9+i*.37)%1)<.5?1:0):1;O.position.set(x,NF.dy+.25*(i%3),z);O.rotation.set(0,-NF.ca-1.1,0);O.scale.setScalar(Math.max(sc*bl,.001));O.updateMatrix();m.setMatrixAt(i,O.matrix);}}
   for(const m of NF.tx.concat(NF.trl,NF.drB,NF.drL))m.instanceMatrix.needsUpdate=true;
-  if(NF.rail){const r=NF.rail,ph=((t/70)%1+1)%1,m=ph<.5?ss(.05,.45,ph):1-ss(.55,.95,ph),s=lerp(r.s0+1.9,r.s1-1.9,m);
-   for(const tm of NF.tr){tm.position.set(r.ox+r.dx*s,r.y-.08,r.oz+r.dz*s);tm.rotation.y=-r.a;}}});}
+  if(NF.rail){const r=NF.rail,ph=((t/70)%1+1)%1,u=ph%.5,v=.5*(ss(.035,.214,u)+ss(.286,.465,u)),m=ph<.5?v:1-v,s=lerp(r.s0+1.9,r.s1-1.9,m);
+   for(const tm of NF.tr){tm.position.set(r.ox+r.dx*s,r.y-.005,r.oz+r.dz*s);tm.rotation.y=-r.a;}}});}
 const SPECIALS={square:square,regulator:regulator,substation:substation,pylons:pylons,datacenter:datacenter,camPoles:camPoles,checkpoints:checkpoints,ministry:ministry,
  searchlights:searchlights,dome:dome,anomaly:anomaly,commons:commons,amphitheatre:amphitheatre,workshop:workshop,library:library,enclosure:enclosure,gardens:gardens,
  playground:playground,tree:treeOne,plaza:plaza,seam:seam,emptying:emptying,machines:zooMachines,machcity:descCity,nearfuture:nearFuture};
