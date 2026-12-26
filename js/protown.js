@@ -835,6 +835,16 @@ function searchlights(B,S,mid,list){const T=B.T,H=4,st=hex(PAL.steel,.6*T.A);
 // ======================= (13) specials: protector =======================
 // Protector: a waterfront and civic square. Two launches take turns at a signal on a single-span bridge.
 const quaySites=[[-4.63,2.18,5,'#E0D9CA'],[-2.58,1.57,3,'#A6674E'],[2.45,1.56,4,'#CCC6B3'],[4.35,1.92,3,'#A08568']];
+// Bob butterfly roof and Blender canopy meshes. Local coordinates in millimetres.
+const gardenParts=[[[0,0,-840,0,0,840,930,280,-840,930,280,840,900,360,-840,900,360,840,0,130,-840,0,130,840,-900,360,-840,-900,360,840,-930,280,-840,-930,280,840],[0,2,3,0,3,1,2,4,5,2,5,3,4,6,7,4,7,5,6,8,9,6,9,7,8,10,11,8,11,9,10,0,1,10,1,11,0,10,8,6,4,2,0,8,6,6,2,0,1,3,5,7,9,11,1,5,7,1,7,11]],[[-150,260,40,38,426,177,-222,426,261,-383,426,40,-222,426,-181,38,426,-97,-78,694,261,-338,694,177,-338,694,-97,-78,694,-181,83,694,40,-150,860,40,140,310,-70,325,470,64,70,470,147,-88,470,-70,70,470,-287,325,470,-204,210,730,147,-45,730,64,-45,730,-204,210,730,-287,368,730,-70,140,890,-70,50,300,180,209,416,296,-11,416,367,-147,416,180,-11,416,-7,209,416,64,111,604,367,-109,604,296,-109,604,64,111,604,-7,247,604,180,50,720,180,-25,520,0,160,664,134,-95,664,217,-253,664,0,-95,664,-217,160,664,-134,45,896,217,-210,896,134,-210,896,-134,45,896,-217,203,896,0,-25,1040,0],[0,1,2,1,0,5,0,2,3,0,3,4,0,4,5,1,5,10,2,1,6,3,2,7,4,3,8,5,4,9,1,10,6,2,6,7,3,7,8,4,8,9,5,9,10,6,10,11,7,6,11,8,7,11,9,8,11,10,9,11,12,13,14,13,12,17,12,14,15,12,15,16,12,16,17,13,17,22,14,13,18,15,14,19,16,15,20,17,16,21,13,22,18,14,18,19,15,19,20,16,20,21,17,21,22,18,22,23,19,18,23,20,19,23,21,20,23,22,21,23,24,25,26,25,24,29,24,26,27,24,27,28,24,28,29,25,29,34,26,25,30,27,26,31,28,27,32,29,28,33,25,34,30,26,30,31,27,31,32,28,32,33,29,33,34,30,34,35,31,30,35,32,31,35,33,32,35,34,33,35,36,37,38,37,36,41,36,38,39,36,39,40,36,40,41,37,41,46,38,37,42,39,38,43,40,39,44,41,40,45,37,46,42,38,42,43,39,43,44,40,44,45,41,45,46,42,46,47,43,42,47,44,43,47,45,44,47,46,45,47]],[[0,150,0,239,305,173,-91,305,281,-295,305,0,-91,305,-281,239,305,-173,91,555,281,-239,555,173,-239,555,-173,91,555,-281,295,555,0,0,710,0,30,420,0,218,575,137,-42,575,221,-203,575,0,-42,575,-221,218,575,-137,102,825,221,-158,825,137,-158,825,-137,102,825,-221,263,825,0,30,980,0,0,670,0,123,808,89,-47,808,145,-152,808,0,-47,808,-145,123,808,-89,47,1032,145,-123,1032,89,-123,1032,-89,47,1032,-145,152,1032,0,0,1170,0],[0,1,2,1,0,5,0,2,3,0,3,4,0,4,5,1,5,10,2,1,6,3,2,7,4,3,8,5,4,9,1,10,6,2,6,7,3,7,8,4,8,9,5,9,10,6,10,11,7,6,11,8,7,11,9,8,11,10,9,11,12,13,14,13,12,17,12,14,15,12,15,16,12,16,17,13,17,22,14,13,18,15,14,19,16,15,20,17,16,21,13,22,18,14,18,19,15,19,20,16,20,21,17,21,22,18,22,23,19,18,23,20,19,23,21,20,23,22,21,23,24,25,26,25,24,29,24,26,27,24,27,28,24,28,29,25,29,34,26,25,30,27,26,31,28,27,32,29,28,33,25,34,30,26,30,31,27,31,32,28,32,33,29,33,34,30,34,35,31,30,35,32,31,35,33,32,35,34,33,35]]];
+function gardenPart(buf,index,x,y,z,w,h,d,color){
+ const [v,f]=gardenParts[index],pts=[];
+ for(let i=0;i<v.length;i+=3)pts.push([x+w*v[i]*.001,y+h*v[i+1]*.001,z+d*v[i+2]*.001]);
+ for(let j=0;j<f.length;j+=3){
+  const a=pts[f[j]],b=pts[f[j+1]],c=pts[f[j+2]];
+  tri(buf,a,b,c,index?tone(color,.49+.77*(a[1]+b[1]+c[1]-3*y)/(3*h)):color);
+ }
+}
 function haven(B,S,mid){
  const T=B.T,H=T.THREE,g=B.L.slots.green,paint=c=>hex(c,T.A);
  const stone=paint('#AAA18D'),oak=paint('#4F433B'),copper=paint('#445A59'),gold=paint('#A68963'),tile=paint('#775348'),ink=paint('#263947');
@@ -850,7 +860,34 @@ function haven(B,S,mid){
   box(S.building,X+side*.687,Y,Z+k*.286,.041,4.73,.037,0,stone);
   box(S.building,X+k*.286,Y,Z+side*.687,.037,4.73,.041,0,stone);
  }
- tier(4.67,1.49,.146,stone);tier(4.81,1.26,.085,paint('#566E43'));tier(4.89,.72,.37,ink);
+ tier(4.67,1.49,.146,stone);tier(4.81,1.26,.085,paint('#566E43'));// A roof garden above the existing repair planes.
+ const bronze=paint('#C08852'),leaves=paint('#7D993F'),cream=paint('#E2CFAC');
+ function planter(x,y,z,w){
+  box(S.building,x,y,z,w,.09,.19,0,bronze);
+  if(mid)box(S.foliage,x,y+.09,z,w,.14,.18,0,leaves);
+  else for(let i=0;i<4;i++)
+   cyl(S.foliage,x+w*(i-1.5)/4,y+.09,z,w*.158,w*.09,.094+.087*hash2(x+i,y),5,i%2?leaves:paint('#477348'),true);
+ }
+ tier(4.89,.86,.48,paint('#27525B'));
+ gardenPart(S.building,0,X,Y+5.37,Z,1,1,1,bronze);
+ for(const side of [-1,1]){
+  planter(X,Y+4.82,Z+side*.59,1.41);
+  for(const sign of [-1,1]){
+   const u=X+.68*side,v=Z+.68*sign;
+   box(S.building,u,Y+.02,v,.09,4.75,.09,0,bronze);
+   box(S.building,u,Y+4.82,v,.055,.78,.055,0,cream);
+   if(!mid)strut(S.building,[u,Y+5.27,v],[X+.89*side,Y+5.65,v],.025,cream);
+  }
+  box(S.building,X,Y+5.23,Z+side*.433,.85,.071,.014,0,paint('#FFCE80'));
+ }
+ for(const j of [0,3,6]){
+  tier(j*.52,1.59,.086,cream);
+  planter(X+.45,Y+j*.52+.067,Z+.812,.57);
+ }
+ if(!mid)for(let i=-4;i<=4;i++){
+  for(const side of [-1,1])strut(S.building,[X,Y+5.50,Z+i*.19],[X+side*.9,Y+5.735,Z+i*.19],.017,ink);
+ }
+
  const lake=-7.1,water=(x,z)=>T.yl(x,z)+.09;
  for(let i=-12;i<12;i++){
   const x=i*.5;
@@ -881,6 +918,13 @@ function haven(B,S,mid){
     }
     for(let k=-1;k<=1;k++)box(S.building,x+side*(w*.5+.022),h+.12,z+.34*k,.052,.42,.037,0,wall);
    }
+   // Keep planters at the ends of the windows and below the repair area.
+   if(j>0){
+    const sign=j%2?1:-1;
+    box(S.building,x,h,z+.899,w+.11,.057,.297,0,cream);
+    planter(x+sign*w*.30,h+.045,z+.95,w*.36);
+    if(!mid)box(S.building,x-sign*w*.19,h+.17,z+1.035,w*.56,.025,.025,0,bronze);
+   }
    if(j>0&&!mid){
     const u=x+(j%2?.15:-.15);
     box(S.building,u,h,z-.85,w-.31,.066,.335,0,wall);
@@ -888,6 +932,10 @@ function haven(B,S,mid){
     for(let k=-1;k<=1;k++)box(S.building,u+k*(w-.35)/2,h,z-1,.019,.23,.019,0,ink);
     box(S.foliage,u+.14,h+.097,z-.947,.4,.102,.097,0,paint('#607F46'));
    }
+  }
+  for(const side of [-1,1]){
+   box(S.building,x+side*(w*.5-.03),y,z+.77,.095,f*.61,.135,0,bronze);
+   planter(x,top+.09,z+side*.708,w-.06);
   }
   box(S.building,x,top,z,w+.04,.095,1.545,0,stone);
   box(S.foliage,x,top+.093,z,w-.12,.055,1.38,0,paint('#596C47'));
@@ -928,8 +976,8 @@ function haven(B,S,mid){
    cyl(S.building,x,y,z,.12,.06,1.32,7,oak,true);
    for(let j=0;j<6;j++){
     const a=j*2.4,u=x+.39*Math.cos(a),v=z+.39*Math.sin(a),h=y+.93+(j%3)*.16;
-    cyl(S.foliage,u,h,v,.29,.48,.48,7,paint(j%2?'#536340':'#384735'),true);
-    cyl(S.foliage,u,h+.48,v,.48,.12,.49,7,paint(j%2?'#677052':'#556343'),true);
+    if(mid)cyl(S.foliage,u,h,v,.46,.18,.92,6,paint("#617B47"),true);
+    else gardenPart(S.foliage,1,u,h-.26,v,1.2,1.16,1.2,paint(j%2?'#798E53':'#526E48'));
    }
   }
  }
@@ -1031,6 +1079,8 @@ vec4 veil(vec3 p,vec3 bary,vec3 eye,float time){
  float lens=1.-smoothstep(.08,.21,rad);
  float halo=exp(-rad*rad*1.62);
  float ring=1.-smoothstep(.018,.074+fwidth(rad)*.38,abs(rad-.39));
+ // A narrow secondary ripple follows the patrol lens.
+ ring=max(ring,.48*(1.-smoothstep(.012,.045+fwidth(rad)*.35,abs(rad-.61))));
  float activeEdge=max(sweep,wake);
  float a=.008+.12*rim+line*(.05+.41*rim)+node*(.14+.37*rim)
   +activeEdge*(.065+.62*line+.86*node)+.49*stroke+.27*halo+.84*lens+.74*ring;
@@ -1864,8 +1914,15 @@ function propsStreet(B){const T=B.T,L=B.L,lc=em(B,PAL.lamp,1.1),n=Math.min(L.lam
   const len=c[c.length-1];B.moving.push({path:path,n:rs.length,len:len,spd:.45+.25*T.rnd(),off:T.rnd()*len,col:hex(CARC[i%CARC.length],T.A)});
   const m=rs[rs.length>>1];B.movers.push({x:m[0],y:T.yl(m[0],m[1])+.1,z:m[1],r:len/2,n:'car'});}}
 function propGeos(B){const T=B.T,fc=hex(PAL.foliage,1),tk=hex(PAL.timber,.6),t0=buf(),t1=buf(),car=buf(),pole=buf(),beam=buf(),dk=hex(PAL.dark,1);
+ if(T.id==='protector'){
+  for(const [buf,i] of [[t0,1],[t1,2]]){
+   cyl(buf,0,0,0,.048,.028,.49,5,tk);
+   gardenPart(buf,i,0,0,0,1,1,1,hex(i===1?'#829958':'#497763',1));
+  }
+ }else{
  cyl(t0,0,0,0,.035,.028,.34,4,tk);cyl(t0,0,.28,0,.26,.34,.3,6,fc);cyl(t0,0,.58,0,.34,0,.36,6,tone(fc,1.12));
  cyl(t1,0,0,0,.03,.025,.22,4,tk);cyl(t1,0,.18,0,.3,.1,.42,6,tone(fc,.85));cyl(t1,0,.56,0,.2,0,.5,6,tone(fc,.95));
+ }
  box(car,0,0,0,.42,.1,.19,0,[1,1,1]);box(car,-.02,.1,0,.22,.075,.17,0,[.12,.14,.16]);
  cyl(pole,0,-.05,0,.016,.012,1.05,4,dk);strut(pole,[0,.97,0],[.15,1.0,0],.008,dk);box(pole,.17,.95,0,.09,.045,.05,0,dk);
  const c=hex('#E8EEF2',1),Lb=5.5,rb=.75;
