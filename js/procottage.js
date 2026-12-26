@@ -242,6 +242,11 @@ function tree(x,z){const ry=rnd()*6;setF(x,FA.H(x,z),z,ry);const s=.85+.4*rnd(),
 // ======================= (7) mill house, flume, undershot wheel, foam =======================
 function mill(m){DL=1.6;DW=1.5;let dp=.6;{let lo=1e9,hi=-1e9;for(const a of[-.85,0,.85])for(const q of[-.8,0,.8]){const y=FA.H(m.x+a,m.z+q);lo=Math.min(lo,y);hi=Math.max(hi,y);}m.g=Math.max(m.g,hi-.05);dp=Math.max(.6,m.g-lo+.2);}   // r9 Q1: level, walls reach below the lowest corner
  setF(m.x,m.g,m.z,0);const e=.85,pit=.74,rh=DW/2*Math.tan(pit);
+ for(const sg of [-1,1]){
+  for(const u of [-.74,0,.74])box('oak',.065,e,.07,u,e/2,sg*.76,OAK);
+  for(const h of [.14,.79])box('oak',1.61,.066,.067,0,h,sg*.76,BRD);
+  for(const t of [-1,1])beam('oak',t*.84,e+.02,sg*.84,t*.84,e+rh+.04,0,.065,BRD);
+ }
  box('stone',DL,e+dp,DW,0,(e-dp)/2,0,STO);gables(e,rh,'stone',STO,false);m.h=roof(e,pit,'slate',SLA,.05,.12);
  const f=face('z',1);door(f,-.3,.3,.18,.08);win(900,f,.35,.5,.13,.15);win(901,face('z',-1),0,.5,.13,.15);win(902,face('x',-1),0,.5,.13,.15);
  chimney(-(DL/2+.09),0,m.h+.22);m.chim=wpt(-(DL/2+.09),m.h+.32,0);FA.AOS.push({x:m.x,z:m.z,r:1.4,k:.5,sq:true,ry:0,sx:DL+.3,sz:DW+.3});}
@@ -252,7 +257,19 @@ const WWS=1.7,WWY=.7,WWM=new THREE.Matrix4().makeScale(WWS,WWS,WWS);   // WWY: r
 function waterwheel(w){const WL=FA.WL,ay=.62,R=.82;setF(w.x,WL,w.z,WWY);F.multiply(WWM);
  for(const s of[-1,1]){box('stone',.2,1.2,.36,s*.44,ay-.67,0,STO);box('oak',.17,.1,.16,s*.44,ay-.02,0,OAK);
   box('boards',.03,.42,2.2,s*.31,-.14,-.1,BRD);}
+ for(const sg of [-1,1]){
+  for(let k=0;k<5;k++)box('stone',.243,.108,.394,sg*.44,.052+k*.11,0,tn(STO,.78+.11*(k%2)));
+  box('stone',.296,.063,.447,sg*.44,.537,0,tn(STO,1.25));
+  box('oak',.208,.067,.236,sg*.44,.694,0,OAKW);
+ }
  use('wheel');F.identity();
+ for(const sg of [-1,1]){
+  for(let j=0;j<16;j++){
+   const a=TAU*j/16;
+   cyl('spin',.021,.028,sg*.187,.757*Math.cos(a),.757*Math.sin(a),tn(CAN,.68),6,0,Math.PI/2);
+  }
+  cyl('spin',.123,.032,.23*sg,0,0,tn(STO,.55),12,0,Math.PI/2);
+ }
  for(const s of[-1,1]){add('spin',gTor(),s*.16,0,0,OAKW,0,Math.PI/2,0,R,R,R);for(let k=0;k<4;k++)box('spin',.05,R*1.96,.07,s*.16,0,0,OAK,k*Math.PI/4);
   for(let k=0;k<18;k++){const a=(k+.5)*TAU/18;box('spin',.035,.12,R*TAU/18*1.04,s*.16,(R-.05)*Math.cos(a),(R-.05)*Math.sin(a),tn(BRD,.8),a);}}   // shroud boards
  for(let k=0;k<16;k++){const a=k*TAU/16;box('spin',.4,.26,.03,0,(R-.1)*Math.cos(a),(R-.1)*Math.sin(a),tn(BRD,.75+.3*FA.hash(k,2.2)),a);}
@@ -278,7 +295,25 @@ function windmill(w){{let lo=1e9;for(const a of[[.8,0],[-.8,0],[0,.8],[0,-.8]])l
  DL=1.6;DW=1.25;const y0=1.2,e=3.15,pit=.75,rh=DW/2*Math.tan(pit);box('boards',DL,e-y0,DW,0,(e+y0)/2,0,BRD);
  for(const pr of[['z',DL],['x',DW]])for(const sg of[-1,1]){const f=face(pr[0],sg);for(const y of[y0+.04,(y0+e)/2,e-.04])f(0,y,pr[1]+.05,.07);for(const s of[-1,1])f(s*pr[1]/2,(y0+e)/2,.07,e-y0);}
  gables(e,rh,'boards',tn(BRD,.85),false);roof(e,pit,'boards',tn(BRD,.7),.05,.1);
- win(950,face('z',1),.2,2.6,.13,.15,true);win(951,face('z',-1),.2,2.6,.13,.15,true);win(952,face('x',1),0,2.2,.13,.15,true);
+ // Boarded mill and a braced maintenance gallery behind the sails.
+ for(const sg of [-1,1]){
+  for(let j=0;j<12;j++)box('boards',1.61,.132,.036,0,1.305+j*.155,sg*.642,tn(col('#923F2B'),.86+.13*Math.cos(3*j)));
+  for(const x of [-.38,.3]){
+   box('boards',.326,.45,.042,x,2.42,sg*.682,OAK);
+   box('boards',.25,.344,.021,x,2.42,sg*.711,col('#283236'));
+   box('oak',.026,.365,.028,x,2.42,sg*.728,CAN);
+   box('oak',.27,.026,.028,x,2.43,sg*.728,CAN);
+   box('oak',.37,.047,.118,x,2.205,sg*.709,BRD);
+  }
+  for(const x of [-.77,.77])box('oak',.082,1.94,.077,x,2.17,sg*.666,CAN);
+  for(const h of [1.26,3.1])box('oak',1.68,.081,.08,0,h,sg*.66,CAN);
+  box('boards',1.93,.085,.44,-.105,1.195,sg*.83,BRD);
+  for(let j=0;j<6;j++)box('oak',.036,.43,.036,-1.04+j*.37,1.435,sg*1.02,OAKW);
+  for(const h of [1.43,1.65])box('oak',1.925,.039,.045,-.11,h,sg*1.02,OAKW);
+  for(const x of [-.67,.65])beam('oak',x,.27,sg*.22,x,1.18,sg*.98,.067,BRD);
+  for(const x of [-.87,.87])beam('oak',x,e,sg*.72,x,e+rh+.083,0,.067,CAN);
+ }
+ win(952,face('x',1),0,2.2,.13,.15,true);
  door(face('x',-1),0,.34,.18,y0+.06);
  const yl=dyl(w,-1.55,0),yt=dyl(w,-2.5,0);for(const s of[-1,1])beam('oak',-1.55,yl,s*.1,-.82,y0+.06,s*.1,.03,OAK);
  for(let k=1;k<7;k++){const t=k/7;box('oak',.03,.02,.2,-1.55+.73*t,yl+(y0+.06-yl)*t,0,OAK);}
@@ -288,8 +323,17 @@ function windmill(w){{let lo=1e9;for(const a of[[.8,0],[-.8,0],[0,.8],[0,-.8]])l
 function sails(w){use('sails');
  for(let k=0;k<4;k++){F.makeRotationZ(k*Math.PI/2);box('spin',.055,2.0,.055,0,1.0,0,OAK);
   for(let j=0;j<12;j++)box('spin',.36,.02,.02,.2,.42+j*.138,.012,OAKW);for(const x of[.13,.26,.375])box('spin',.02,1.56,.02,x,1.18,.012,OAKW);
-  if(k%2===0)box('spin',.33,1.5,.008,.205,1.18,-.006,tn(CAN,.62));else box('spin',.06,1.5,.035,.06,1.18,-.012,tn(CAN,.55));}
- F.identity();cyl('spin',.1,.2,0,0,0,OAK,8,Math.PI/2);use('main');setF(w.x,w.g,w.z,w.ry);
+  // Stitched canvas panels on all four rotating lattice frames.
+  // Opposing sails carry matching canvas loads. The reefed pair exposes the lattice.
+  for(let j=0;j<9;j++){
+   const spread=k%2===0?.275:.079,r=.5+j*.166;
+   box('spin',spread,.162,.011,.042+spread*.5,r,-.012,tn(CAN,.83+.07*Math.sin(j*.7)));
+   if(k%2)box('spin',.088,.018,.048,.08,r,.009,OAKW);
+  }
+  box('spin',.055,1.94,.035,0,1.01,.048,OAK);
+  box('spin',.38,.045,.048,.177,1.946,.035,BRD);
+ }
+ F.identity();cyl('spin',.185,.18,0,0,0,col('#943721'),12,Math.PI/2);cyl('spin',.1,.26,0,0,0,OAK,8,Math.PI/2);use('main');setF(w.x,w.g,w.z,w.ry);
  const hp=wpt(1.3,3.412,0),g=new THREE.Group();g.name='pk_sailsG';g.position.copy(hp);g.rotation.order='YXZ';g.rotation.set(-.14,w.ry+Math.PI/2,0);
  mesh(SETS.sails,'spin',M.spin,g);FA.SC.add(g);FA.anims.push(T=>{g.rotation.z=T*.55;});FA.mover&&FA.mover({o:g,r:2.4,n:'sails'});w.tip=hp.y+2-w.g;}
 
