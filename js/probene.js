@@ -16,7 +16,7 @@
 //    (a small walled compound at the far edge: low blocks, a yard, an evenly lit wall), wildlife (forest reserve, pond, meadows, no
 //    buildings), traditional (pitched-roof village on a lane, fields with hedgerows, barn + silo, orchard), pious (square cloister with a
 //    courtyard, temple with a slim tower, meditation garden).
-//  - light: many small evenly spaced cool-neutral lamps, warm accents only in the hedonistic / traditional / pious sectors; no halo.
+//  - light: many small evenly spaced cool-neutral lamps, warm accents only in the hedonistic / traditional / pious sectors.
 // No base slab: buildings stand on the feathered terrain-coloured ground; paving / water are .1 u thin inlays.
 (function(){
 'use strict';
@@ -28,6 +28,104 @@ const DISC=n=>gc('disc'+n,()=>{const g=new THREE.CylinderGeometry(1,1,1,n,1).toN
 const HEMI=(w,h)=>gc('hemi'+w+'_'+h,()=>new THREE.SphereGeometry(1,w,h,0,TAU,0,Math.PI/2).toNonIndexed());
 const CROWN=()=>gc('crown',()=>new THREE.SphereGeometry(1,7,4).toNonIndexed());   // 42-tri rounded tree crown (NEAR)
 const TORUS=n=>gc('tor'+n,()=>new THREE.TorusGeometry(1,.16,5,n).toNonIndexed());
+// Celestial Regent is a visual metaphor for public rule. The ten-second
+// gesture follows dispatch, reaching the gates just as their wings open.
+function regent(T,E,sectors,base,clock,rm){
+ const scene=E.grp;
+ const V=T.Vector3,A=-1.6,C=Math.cos(A),S=Math.sin(A),tau=2*Math.PI,{sin,cos}=Math;
+ const gold=[1,.72,.31],ice=[.22,.81,1],silk=[1,.95,.81],pos=[],col=[],stars=[];
+ const v=a=>new V(...a);
+ function line(a,b,c,k){pos.push(...a,...b);for(let i=0;i<2;i++)col.push(...c.map(x=>x*k))}
+ function path(arr,c,k,n=28){
+  let pts=new T.CatmullRomCurve3(arr.map(v)).getPoints(n);
+  for(let j=0;j<n;j++)line(pts[j].toArray(),pts[j+1].toArray(),c,k*(.42+.83*sin(Math.PI*(j+.5)/n)))
+ }
+ function orbit(x,y,z,r,b,lean,c,k,offset=0,len=tau){
+  const p=a=>[x+r*cos(a),y+r*(b*sin(a)+lean*cos(a)),z+r*sin(a)*Math.sqrt(1-b*b)];
+  for(let i=0;i<96;i++)line(p(offset+len*i/96),p(offset+len*(i+1)/96),c,k)
+  return p
+ }
+ function star(p,c,r,k,f,gain){stars.push({p,c,r,k,f,gain})}
+ // mask meridians with tapered jaw, bowed toward the city
+ for(let j=0;j<38;j++){
+  const a=tau*j/38,x=cos(a),z=sin(a);
+  path([[0,10.18,-3.25],[.61*x,9.95,-3.25+.62*z],[.81*x,9.42,-3+.77*z],[.71*x,8.94,-2.82+.69*z],[.47*x,8.52,-2.63+.46*z],[0,8.28,-2.34]],j%4? silk:ice,z<0?.069:.19+.27*Math.abs(x)**6)
+ }
+ for(let d of [-1,1]){
+  const P=(arr,c,k)=>path(arr.map(([x,y,z])=>[d*x,y,z]),c,k)
+  for(let j=0;j<7;j++){
+   let u=j/6
+   P([[.28,9.27,-3],[1.08,9.87+u,-3.52],[1.39,10.72+u*.32,-4.32],[1.18+u,11.18,-4.38]],j%2?ice:gold,.34)
+   P([[.22,8.44,-3.32],[.8,7.76,-3.06],[2.27,7.65-u*.9,-2.47],[2.71-u,7.04-u*.64,-2.12],[.46,5.6-u*.29,-1.27]],j%3?gold:ice,.31)
+   P([[2.23,7.19,-2.83],[3.27,6.16+u*.25,-2.27],[3.85,6.23+u*.29,-1.9],[4.18,6.44+u*.29,-1.21],[5.21,6.56,.04]],j%2?ice:silk,.28)
+  }
+  star([d*5.4,6.39,.48],gold,1.37,.57,null,t=>.5+.45*cos(.628*t))
+  star([d*.38,9.08,-2.18],ice,.66,.59)
+  star([d*3.44,6.18,-2.4],ice,2.67,.135)
+  star([d*1.27,7.24,-2.73],gold,3.18,.17)
+  P([[0,8.28,-2.34],[.43,8.57,-2.32],[.75,9.11,-2.71],[.8,9.57,-3],[.61,10.21,-3.4],[.86,10.91,-3.8]],gold,.94)
+  P([[0,8.81,-2.1],[.19,9.19,-2.17],[.6,9.39,-2.4],[.89,9.61,-3.1]],gold,.84)
+  P([[.1,8.99,-2.09],[.33,9.04,-2.16],[.6,9.19,-2.37]],ice,1)
+  for(let j=0;j<14;j++){
+   const u=j/13;
+   P([[.29+u*.26,8.7,-3.1],[.55+u*.22,8.01,-3.25],[2.23,7.68-u*.72,-3.52+u],[2.55-u*.86,6.88-u*.72,-3.1+u],[1.39-u,5.23,-2.48+u],[.2,4.4,-.52]],j%3?gold:ice,j%6?.14:.56)
+   P([[.4,9.31,-3.6],[1.32,9.74-u,-4],[2.9,8.46+u*.39,-4.8],[4.66,9.36-u*.94,-4.54],[6.57+u,9.49+sin(u*5),-5.76]],j%3?ice:gold,.135)
+   let q=cos(u*tau),w=sin(u*tau)
+   P([[1.71,7.47,-3],[2.38+.42*q,7.13+.46*q,-3+.46*w],[3.46+.28*q,5.96+.26*q,-2.4+.29*w],[4.26,6.28+.31*q,-1.24+.32*w],[4.98,6.54+.155*q,-.21+.16*w],[5.45+.23*w,6.53+.13*q,.24]],j%4?gold:ice,j%3?.19:.51)
+   P([[.38,8.12,-3],[1.73,7.47-u*.42,-2.66],[.54,7.04-u*1.09,-2.07],[0,6.97-u*1.48,-1.95]],j%2?ice:silk,.18)
+  }
+  for(let j=0;j<5;j++){
+   const u=(j-2)*.21
+   P([[4.91,6.51,-.25],[5.37+u*.65,6.61,.14],[5.48+u,6.43,.62],[5.46+u*1.22,6.12+.13*j,.88],[5.4+u*1.34,5.94+.1*j,1.02]],silk,.86)
+  }
+  for(let i=0;i<4;i++)orbit(d*2.27,7.13,-2.67,.49+i*.05,.91,d*.24,i%2?ice:gold,.38)
+  star([d*2.27,7.13,-2.67],ice,2,.38)
+ }
+ for(let i=0;i<5;i++)orbit(0,6.91,-1.94,.28+i*.079,.97,0,i%2?ice:gold,.65)
+ path([[0,9.95,-2.61],[0,9.38,-2.19],[0,8.81,-2.07],[0,8.26,-2.34]],silk,.83)
+ for(let i=0;i<4;i++){
+  let p=orbit(0,9.62,-3.25,1.46+i*.14,.08,i<2?.125:-.18,i%2?ice:gold,.58)
+  star(p(0),i%2?ice:gold,.85,.96,t=>p(t*tau/10*(i%2?1:-1)+i*2))
+ }
+ for(let i=0;i<96;i++){
+  let a=i*tau/96;const q=r=>[r*cos(a),9.55+r*sin(a),-4.17]
+  line(q(2.02),q(i%8?2.1:2.39),gold,i%8?.38:.87)
+ }
+ orbit(0,9.55,-4.17,1.96,.999,0,gold,.46)
+ star([0,9.2,-3],gold,5.3,.35);star([0,6.91,-1.9],gold,3,.53);star([0,6.91,-1.81],silk,.76,1.6)
+ for(let i=0;i<6;i++)path([[0,6.93,-1.91],[.3*cos(i),6,-1.56],[.18*sin(i),5.68,-.57],[0,5.35,0]],gold,.34)
+ for(const [i,sector] of sectors.entries()){
+  let a=sector.am,x=5.55*cos(a),z=5.55*sin(a),u=x*C-z*S,w=x*S+z*C,d=Math.sign(u),c=i%2?ice:gold;
+  const points=[[d*(5.4+(i%4-1.5)*.25),6.07,1],[d*5.24,4.72,1.24],[u*.79+d*1.31,2.51,w*.7+.48],[u,.96+E.H(x,z)-base,w]];
+  path(points,c,.63);
+  let curve=new T.CatmullRomCurve3(points.map(v));
+  for(let j=0;j<3;j++)star(points[0],c,.57-j*.1,1.18,t=>curve.getPoint(Math.min(1,Math.max(0,(t%10-.08*j)/3.55))).toArray())
+  star(points[3],c,1.75,1.12,null,t=>.08+.92*Math.exp(-(((t%10)-3.7)**2)/.32))
+ }
+ const root=new T.Group();root.name='Celestial Regent';root.position.y=base;root.rotation.y=A;scene.add(root)
+ const geo=new T.BufferGeometry(),attr=(g,n,a,l)=>g.setAttribute(n,new T.Float32BufferAttribute(a,l));
+ attr(geo,'position',pos,3);attr(geo,'shade',col,3)
+ const mat=(vert,frag)=>new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,vertexShader:'attribute vec3 shade; varying vec3 tint;'+vert,fragmentShader:'varying vec3 tint;void main(){gl_FragColor=vec4(tint,1.);'+frag+'}'})
+ const lines=new T.LineSegments(geo,mat('uniform float wave;void main(){vec3 p=position;p.y+=wave*clamp((abs(p.x)-3.6)*.68,0.,1.)*max(0.,1.-abs(p.y-6.36)*.57);tint=shade;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}',''));root.add(lines)
+ let g=new T.BufferGeometry();attr(g,'position',new Float32Array(stars.length*3),3);attr(g,'shade',new Float32Array(stars.length*3),3);attr(g,'diam',stars.map(s=>s.r),1)
+ let dots=new T.Points(g,mat('uniform float halfH;attribute float diam;void main(){tint=shade;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=halfH*diam*projectionMatrix[1][1]/gl_Position.w;}','vec2 q=gl_PointCoord-.5;float r=dot(q,q);gl_FragColor.rgb*=exp(-24.*r)*.5+exp(-180.*r);'))
+ dots.material.uniforms.halfH={value:450};dots.frustumCulled=false;root.add(dots)
+ lines.material.uniforms.wave={value:0};
+ dots.onBeforeRender=renderer=>{dots.material.uniforms.halfH.value=renderer.domElement.height*.5};
+ function advance(time){
+  const t=clock(time),wave=.27*cos(t*tau/10);
+  lines.material.uniforms.wave.value=wave;
+  stars.forEach(({p,c,k,f,gain},i)=>{
+   const l=k*(gain?gain(t):1),[x,y,z]=f?f(t):p;
+   const lift=wave*Math.max(0,Math.min(1,(Math.abs(x)-3.6)*.68))*Math.max(0,1-Math.abs(y-6.36)*.57);
+   g.attributes.position.setXYZ(i,x,y+lift,z);
+   g.attributes.shade.setXYZ(i,c[0]*l,c[1]*l,c[2]*l);
+  });
+  g.attributes.position.needsUpdate=g.attributes.shade.needsUpdate=true;
+ }
+ advance(0);
+ if(!rm)E.anims.push(t=>{if(scene.visible)advance(t)});
+}
 FA.PROBENE={build(site,ctx){const Z=FA.G1Z,k=FA.G1KIT;if(!Z||!k)throw new Error('FA.G1Z / FA.G1KIT missing (js/prolib.js, js/prorev.js)');
  return Z.city(site,ctx,'benevolent',E=>{
  const{smooth,vn,hash}=k,R=E.R,M=E.M,H=E.H,cv=E.cv,jc=E.jc,mx=E.mix,N=E.near,G=E.G,CRW=()=>N?CROWN():G.ico(0);
@@ -374,5 +472,6 @@ FA.PROBENE={build(site,ctx){const Z=FA.G1Z,k=FA.G1KIT;if(!Z||!k)throw new Error(
   function lane(r2){return .22*Math.sin((r2-5.6)*.85);}
   for(let b=0;b<BV.length;b++){const ca=Math.cos(BV[b]),sa=Math.sin(BV[b]),t=x*ca+z*sa,o=-x*sa+z*ca;if(t>4.1&&t<BVE[b]){if(Math.abs(o)<.4)col=PV;else if(t>5.7&&o>.45&&o<.85)col=C.water;}}
   const f=.92+.16*n1;c[0]=col[0]*f;c[1]=col[1]*f;c[2]=col[2]*f;const q=rr/ro*(1+.06*(n1-.5));c[3]=1-smooth(.9,1.04,q);});
+ regent(THREE,E,S,coreBase,clock,site.rm);
  E.info.masts=MAST.length;E.info.lamps=LAMPS.length;E.info.lots=NB;E.info.glowsN=E.glows.length;});}};
 })();
