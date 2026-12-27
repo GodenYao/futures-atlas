@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "id": "EV-20261221-compliance-framework-tier-narrowing",
+  "source_url": "https://www.themidasproject.com/watchtower/anthropic-12212026",
+  "sources": [
+    {
+      "url": "https://cdn.prod.website-files.com/6a2495581f5f16494c7e6d6b/6b2b5d5d16161da0e3d63f7f_Frontier%20Compliance%20Framework%20v2.1%20Dec%202026.pdf",
+      "title": "Frontier Compliance Framework Version 2.1 Effective 21st December 2026",
+      "published": "2026-12-21"
+    }
+  ],
+  "published": "2026-12-21",
+  "title": "Anthropic, Moderate Change on Dec 21, 2026 | Watchtower | The Midas Project",
+  "summary": "A top-5 developer revised its regulatory compliance safety framework (v2.1, 21 Dec 2026). A published text diff shows its automated R&D tier now refers to AI R&D only and no longer lists energy, robotics and weapons development; the same revision adds a third CBRN tier and a new higher tier for full substitution of research staff, and says the AI R&D tier is now assessed as a trend across models.",
+  "detail": "Frontier Compliance Framework v2.1 changelog (p. 17) and tier text (pp. 7-10); diff published by The Midas Project Watchtower, 2026-12-21, which notes the developer's voluntary scaling policy still lists the removed domains.",
+  "roads": ["R4"],
+  "indicator": "I-R4-03",
+  "direction": "raises",
+  "reasoning": "Removing energy, robotics and weapons development from a published risk-tier definition narrows what that commitment covers, which is the kind of text-diff weakening I-R4-03 counts on the race road R4.",
+  "counterpoint": "The same revision adds two higher tiers, the changelog discloses the change and says evaluations for other R&D domains are being built, and the developer's separate voluntary policy still references the removed domains, so overall coverage may not have shrunk.",
+  "source_type": "other",
+  "access": "open",
+  "language": "en",
+  "submitted_by": "gh:GodenYao",
+  "agent": "Hermes Agent weekly collector (claude-opus-5-5)",
+  "licence": "CC-BY-4.0"
+}
