@@ -1785,6 +1785,80 @@ const forestSeeds=[];
   if(nearRoad(x,z)||nearScene(x,z,.75)||x<-70&&Math.abs(z-RVZ)<24||Math.abs(z)>57||O.some(o=>Math.hypot(x-o.X,z-o.Z)<15))return false;
   hAt(x,z);return RIVF<.01&&LAKF<.01&&!PLZF&&RDN>2.65
  };
+function meadows(sites){
+ // One clearing above the west river. The wooded margins stay darker.
+ const edge=(x,z)=>{
+  const u=x+75,v=z-33+.38*u;
+  return Math.hypot(u/10,v/6.1)+.19*(g1n(x*.35,z*.35)-.5)+.08*Math.sin(x*.86+z*.34)
+ };
+ sites=sites.filter(([x,z])=>edge(x,z)<1.55);
+ const colors=tCol.slice(),random=rng(6929),P=[],C=[],bend=[],buckets=new Map();
+ const key=(x,z)=>Math.floor(x/8)*1000+Math.floor(z/8);
+ for(const tree of sites){
+  for(let dx=-8;dx<=8;dx+=8)for(let dz=-8;dz<=8;dz+=8){
+   const k=key(tree[0]+dx,tree[1]+dz);
+   if(!buckets.has(k))buckets.set(k,[]);
+   buckets.get(k).push(tree)
+  }
+ }
+ const smooth=x=>Math.min(1,Math.max(0,x));
+ function gap(x,z){
+  let d=80;
+  for(const [a,b] of buckets.get(key(x,z))||[])d=Math.min(d,(a-x)**2+(b-z)**2)
+  return Math.sqrt(d)
+ }
+ for(let i=0;i<tPos.length;i+=3){
+  const x=tPos[i],z=tPos[i+2];
+  if(edge(x,z)>=1||!buckets.has(key(x,z)))continue;
+  const d=gap(x,z);
+  if(d>7||nearRoad(x,z)||nearScene(x,z,.5))continue;
+  const n=g1n(x*.34,z*.34),f=g1n(x*.17+4,z*.19);
+  const cover=smooth((1-edge(x,z))*2.85)*smooth((tNor[i+1]-.61)*3.5);
+  const sunlit=smooth(.1+f*.9+.41*(n-.5)+d*.12);
+  const shade=.67+.43*smooth(d*.7)+.16*n;
+  const palette=[.065+.16*sunlit,.145+.139*sunlit,.151-.008*sunlit];
+  for(let j=0;j<3;j++)colors[i+j]+=(palette[j]*shade-colors[i+j])*cover*.77
+ }
+ function point(x,y,z,c,k,w){P.push(x,y,z);C.push(c[0]*k,c[1]*k,c[2]*k);bend.push(w)}
+ const plots=[];
+ for(const [X,Z] of sites){
+  for(let j=0;j<8;j++){
+   const a=random()*6.28,r=1.6+random()*3.7,x=X+r*Math.sin(a),z=Z+r*Math.cos(a);
+   if(edge(x,z)>.84||gap(x,z)<1.2||plots.some(([u,v])=>(x-u)**2+(z-v)**2<1.52)||!groveSite(x,z))continue;
+   plots.push([x,z]);
+   const blossom=random()<.34,petal=random()<.66?[1,.74,.28]:[.88,.88,1];
+   const tint=random()<.41?[.38,.42,.17]:[.21,.365,.19];
+   for(let k=0;k<15;k++){
+    const u=x+(random()-.5)*1.85,v=z+(random()-.5)*1.15;
+    if(edge(u,v)>.92||!groveSite(u,v)||gap(u,v)<.64)continue;
+    const h=.13+.24*random(),y=hMesh(u,v)-.033;
+    for(let l=0;l<4;l++){
+     const ang=l*1.56+random(),dx=Math.sin(ang),dz=Math.cos(ang),s=h*(.68+random()*.48);
+     point(u-.045*dz,y,v+.045*dx,tint,.35,0);point(u+.045*dz,y,v-.045*dx,tint,.38,0);
+     point(u+dx*.17,y+s,v+dz*.17,tint,1.82,s)
+    }
+    if(blossom&&random()<.48){
+     const b=h+.13;
+     point(u-.023,y,v,tint,.45,0);point(u+.023,y,v,tint,.5,0);point(u+.025,y+b,v,tint,1.14,b);
+     for(let i=0;i<5;i++){
+      point(u+.025,y+b,v,petal,1.2,b)
+      for(let a of [i,i+1])point(u+.025+.074*Math.cos(a*1.257),y+b+.048,v+.074*Math.sin(a*1.257),petal,1.5,b)
+     }
+    }
+   }
+  }
+ }
+ const g=new THREE.BufferGeometry();
+ for(const [k,v,d] of [['position',P,3],['color',C,3],['sway',bend,1]])g.setAttribute(k,new THREE.Float32BufferAttribute(v,d))
+ g.computeVertexNormals();
+ const m=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
+ if(RMOT)m.onBeforeCompile=sh=>{
+  sh.uniforms.breeze=TU.uT;
+  sh.vertexShader='attribute float sway;uniform float breeze;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.x+=.19*sway*sin(position.x*.34+position.z*.56+breeze*1.45);')
+ };
+ const grass=new THREE.Mesh(g,m);grass.name='Meadows';grass.userData.plots=plots;
+ tCol.set(colors);TG.attributes.color.needsUpdate=true;return grass;
+}
 function woodlands(){
  const random=rng(4137),group=new THREE.Group(),list=[],coords=[],colors=[],wind=[],shade=[],ink=[];
  group.name='Woodlands';
@@ -4334,7 +4408,7 @@ function drawTLV42(){const r=tlc.getBoundingClientRect();if(!r.width)return;tlc.
   g.fillStyle='#fff';g.font='700 11px "FA Mono",system-ui,sans-serif';const rs=' '+rstr(rangeOf(v,'road',R.id))+' ≈'+v.toFixed(0);g.fillText(rs,lx+15+tw,y+1);const tw2=g.measureText(rs).width;
   const fk=Object.entries(FORKS[LCUR][R.id]).sort((a,b)=>b[1]-a[1]).slice(0,2);g.font='10.5px "FA Mono",system-ui,sans-serif';g.fillStyle='rgba(235,240,248,.85)';g.fillText(' → '+fk.map(([k,f])=>`${byId[k].n} ${(v*f).toFixed(0)}`).join(' · '),lx+15+tw+tw2,y+1);});
  document.getElementById('week').innerHTML=`<b>${WKL(isoW(day))}</b> · week of ${fmt(day-(day%7))}`;tlc._x0=x0;tlc._cw=cw;}
-function apply(){curP=pulls(day,LCUR);LANIM=null;if(!TER_BUILT){TER_BUILT=1;setValleys(pulls(day,'pooled').p);O.forEach(o=>o.gy=hAt(o.X,o.Z));rebuildTerrain();O.forEach(o=>o.gy=hMesh(o.X,o.Z));placeProps();g1Build();mountWesternValley();mountInlets();SC.add(highlands(),woodlands());}else if(!(window.RPL&&RPL.on))setRoadWidths(curP);updPlaqueText();updateHUD();drawTL();if(sel)select(sel);else if(selR)openRoad(selR);if(LOD.grp)lodRefresh();kick();}
+function apply(){curP=pulls(day,LCUR);LANIM=null;if(!TER_BUILT){TER_BUILT=1;setValleys(pulls(day,'pooled').p);O.forEach(o=>o.gy=hAt(o.X,o.Z));rebuildTerrain();O.forEach(o=>o.gy=hMesh(o.X,o.Z));placeProps();g1Build();mountWesternValley();mountInlets();const woods=woodlands();SC.add(highlands(),woods,meadows(woods.userData.sites));}else if(!(window.RPL&&RPL.on))setRoadWidths(curP);updPlaqueText();updateHUD();drawTL();if(sel)select(sel);else if(selR)openRoad(selR);if(LOD.grp)lodRefresh();kick();}
 function setDay(d){d=Math.max(0,Math.min(NDAYS,Math.round(d)));d=Math.min(NDAYS,d-(d%7)+(d===NDAYS?d%7:0));if(d===day)return;const d0=day;day=d;if(window.RPL)RPL.pre(d0,d);apply();if(window.RPL)RPL.step(d0,d);if(window.NOWM&&NOWM.ok)NOWM.step();}
 let tdrag=false;
 tlc.addEventListener('pointerdown',e=>{const G=TLS&&TLS.geo,inLeg=!!(G&&e.clientX-tlc.getBoundingClientRect().left>G.cw+6);if(!inLeg){tdrag=true;stop();scrub(e);} /* r4: a press on the stack legend never moves the week cursor */if(TLS&&e.pointerType!=='mouse'){tlsHov(e);clearTimeout(TLS.tt);TLS.tt=setTimeout(()=>{hideTip();tlsOff();},5000);}}); /* r3 stack: tap = week tooltip + band highlight (auto-hides after 5 s) */addEventListener('pointerup',()=>tdrag=false);
