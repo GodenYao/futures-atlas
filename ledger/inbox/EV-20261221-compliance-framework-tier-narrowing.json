@@ -17,7 +17,7 @@
   "indicator": "I-R4-03",
   "direction": "raises",
   "reasoning": "Removing energy, robotics and weapons development from a published risk-tier definition narrows what that commitment covers, which is the kind of text-diff weakening I-R4-03 counts on the race road R4.",
-  "counterpoint": "The same revision adds two higher tiers, the changelog discloses the change and says evaluations for other R&D domains are being built, and the developer's separate voluntary policy still references the removed domains, so overall coverage may not have shrunk.",
+  "counterpoint": "The revision adds two higher tiers, the changelog discloses the change and says evaluations for other R&D domains are being built, and the developer's voluntary policy still references the removed domains; it is also dated 2026, outside I-R4-03's calendar-2027 window.",
   "source_type": "other",
   "access": "open",
   "language": "en",
