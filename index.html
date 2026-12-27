@@ -1665,6 +1665,62 @@ const WRIB=[];for(const R of RIVERS){const pts=[],wq=[];const F=R.full||R.pts,WV
  const fw=cm.map((c,i)=>{let f=clamp(.45+.6*wq[i]/mw,.55,1.6);if(ad0>ad1)f*=.25+.75*sm(0,9,c);else f*=.25+.75*sm(T,T-9,c);return f;}); // spring end (rim side) tapers over ~9 u
  const m=waterMat(),rb=ribbon(pts,m,.16);rb.prof=u=>{const c=u*T;let lo=0,hi=n-1;while(hi-lo>1){const md=(lo+hi)>>1;if(cm[md]<=c)lo=md;else hi=md;}const t=(c-cm[lo])/((cm[hi]-cm[lo])||1);return fw[lo]+(fw[hi]-fw[lo])*t;};
  WRIB.push([rb,R.w*1.55*1.25]);}
+function highlands(){
+ const pos=[],clr=[],ix=[],weights=[],step=NS<200?1.24:.84;
+ const fade=(a,b,x)=>{const u=Math.min(1,Math.max(0,(x-a)/(b-a)));return u*u*(3-2*u)};
+ const n=g1n;
+ // Crest lines, expressed as distance along and across each mountain chain.
+ function range(cx,cz,angle,L,W,peaks){
+  const co=Math.cos(angle),si=Math.sin(angle),nx=Math.ceil(2*L/step),nz=Math.ceil(2*W/step);
+  const off=pos.length/3;
+  function sample(u,v){
+   const q=u+4*(n(.09*u,.12*v+2)-.5),d=v-3.8*Math.sin(u*.135+1)-2.1*Math.sin(u*.31)-3*(n(q*.17,cz)-.5);
+   let h=0;
+   for(const [x,y,t,r] of peaks){
+    const du=q-x,dv=d-y;
+    const dist=.53*Math.hypot(du+.36*dv,dv*1.36)+.47*(Math.abs(du+.36*dv)+Math.abs(1.36*dv));
+    h=Math.max(h,t*Math.pow(Math.max(0,1-dist/r),1.34))
+   }
+   const p=q+.44*d+1.26*Math.sin(.49*q+.15*d);
+   const a=1-Math.abs(2*n(p*.135+cz,d*.075)-1),b=1-Math.abs(2*n(p*.31,d*.2+7)-1);
+   const crag=(a-.53)*4.25+(b-.48)*2.04+1.22*(n(u*.67,v*.61)-.5);
+   return (h*(.92+.12*a)+crag*fade(0,5,h))*fade(L,L-8,Math.abs(u))*fade(W,W-10,Math.abs(v))
+  }
+  for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){
+   const u=(i/nx*2-1)*L,v=(j/nz*2-1)*W,x=cx+co*u-si*v,z=cz+si*u+co*v;
+   let h=sample(u,v);
+   if(cx< -80)h*=fade(17,34,-z+3.2*(n(x*.11,4.3)-.5));
+   if(nearRoad(x,z))h=0;
+   for(const lake of LAKES)h*=fade(lake.R+3,lake.R+11,Math.hypot(x-lake.X,z-lake.Z));
+   for(const site of O)h*=fade(17,26,Math.hypot(x-site.X,z-site.Z));
+   for(const [river] of WRIB)for(const [rx,rz] of river.pts)if(Math.abs(rx-x)<7&&Math.abs(rz-z)<7)h*=fade(3.6,7,Math.hypot(rx-x,rz-z))
+   const y=hMesh(x,z)+h-(cx< -80?.68:.39);
+   pos.push(x,y,z);weights.push(h);
+   const a=pos.length/3-1;
+   if(i&&j){
+    const b=a-1,c=a-nx-1,d=c-1;
+    if(Math.max(h,weights[b],weights[c],weights[d])>.04)ix.push(d,b,c,c,b,a)
+   }
+  }
+ }
+ range(-1,-68,.025,69,21,[[-47,0,9,17],[-37,1,13,18],[-25,2,8,16],[-12,-2,12,17],[0,1,17,23],[12,2,11,19],[22,-4,9,15],[37,1,14,19],[48,2,8,14]]);
+ range(92,5,1.32,38,17,[[-22,1,7,13],[-11,-1,11,16],[0,1,9,17],[13,0,13,15],[23,1,7,13]]);
+ range(-104,-35,1.78,35,17,[[-20,1,7,12],[-10,1,11,14],[0,-1,14,19],[11,1,8,14],[21,1,6,11]]);
+ const g=new THREE.BufferGeometry();
+ g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(ix);g.computeVertexNormals();
+ const normal=g.attributes.normal.array;
+ for(let i=0;i<pos.length;i+=3){
+  const x=pos[i],y=pos[i+1],z=pos[i+2],h=weights[i/3];
+  const grain=n(x*.69,z*.83),ny=normal[i+1],sun=-normal[i]*.7+normal[i+2]*.5;
+  const snow=fade(9.4,11.6,h+y*.14+4.6*(grain-.5)+5*(ny-.65)-sun*.88);
+  const k=fade(0,4,h),glow=.78+.51*sun+.32*grain;
+  const tint=x< -80&&z> -32?[.17,.166,.243]:[.17,.21,.397],rock=[.256,.29,.421],ice=[.87,.83,.86];
+  for(let ch=0;ch<3;ch++)clr.push(tint[ch]*(1-k)+k*glow*(rock[ch]*(1-snow)+ice[ch]*snow))
+ }
+ g.setAttribute('color',new THREE.Float32BufferAttribute(clr,3));
+ const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true}));m.name='Highlands';return m
+}
+
 function mountInlets(){
  const root=new THREE.Group(),rand=rng(2627);
  root.name='Inlets';SC.add(root);
@@ -4202,7 +4258,7 @@ function drawTLV42(){const r=tlc.getBoundingClientRect();if(!r.width)return;tlc.
   g.fillStyle='#fff';g.font='700 11px "FA Mono",system-ui,sans-serif';const rs=' '+rstr(rangeOf(v,'road',R.id))+' ≈'+v.toFixed(0);g.fillText(rs,lx+15+tw,y+1);const tw2=g.measureText(rs).width;
   const fk=Object.entries(FORKS[LCUR][R.id]).sort((a,b)=>b[1]-a[1]).slice(0,2);g.font='10.5px "FA Mono",system-ui,sans-serif';g.fillStyle='rgba(235,240,248,.85)';g.fillText(' → '+fk.map(([k,f])=>`${byId[k].n} ${(v*f).toFixed(0)}`).join(' · '),lx+15+tw+tw2,y+1);});
  document.getElementById('week').innerHTML=`<b>${WKL(isoW(day))}</b> · week of ${fmt(day-(day%7))}`;tlc._x0=x0;tlc._cw=cw;}
-function apply(){curP=pulls(day,LCUR);LANIM=null;if(!TER_BUILT){TER_BUILT=1;setValleys(pulls(day,'pooled').p);O.forEach(o=>o.gy=hAt(o.X,o.Z));rebuildTerrain();O.forEach(o=>o.gy=hMesh(o.X,o.Z));placeProps();g1Build();mountWesternValley();mountInlets();}else if(!(window.RPL&&RPL.on))setRoadWidths(curP);updPlaqueText();updateHUD();drawTL();if(sel)select(sel);else if(selR)openRoad(selR);if(LOD.grp)lodRefresh();kick();}
+function apply(){curP=pulls(day,LCUR);LANIM=null;if(!TER_BUILT){TER_BUILT=1;setValleys(pulls(day,'pooled').p);O.forEach(o=>o.gy=hAt(o.X,o.Z));rebuildTerrain();O.forEach(o=>o.gy=hMesh(o.X,o.Z));placeProps();g1Build();mountWesternValley();mountInlets();SC.add(highlands());}else if(!(window.RPL&&RPL.on))setRoadWidths(curP);updPlaqueText();updateHUD();drawTL();if(sel)select(sel);else if(selR)openRoad(selR);if(LOD.grp)lodRefresh();kick();}
 function setDay(d){d=Math.max(0,Math.min(NDAYS,Math.round(d)));d=Math.min(NDAYS,d-(d%7)+(d===NDAYS?d%7:0));if(d===day)return;const d0=day;day=d;if(window.RPL)RPL.pre(d0,d);apply();if(window.RPL)RPL.step(d0,d);if(window.NOWM&&NOWM.ok)NOWM.step();}
 let tdrag=false;
 tlc.addEventListener('pointerdown',e=>{const G=TLS&&TLS.geo,inLeg=!!(G&&e.clientX-tlc.getBoundingClientRect().left>G.cw+6);if(!inLeg){tdrag=true;stop();scrub(e);} /* r4: a press on the stack legend never moves the week cursor */if(TLS&&e.pointerType!=='mouse'){tlsHov(e);clearTimeout(TLS.tt);TLS.tt=setTimeout(()=>{hideTip();tlsOff();},5000);}}); /* r3 stack: tap = week tooltip + band highlight (auto-hides after 5 s) */addEventListener('pointerup',()=>tdrag=false);
