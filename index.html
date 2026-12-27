@@ -1780,13 +1780,89 @@ const NOWH=20;const NOWG=new THREE.Group();SC.add(NOWG);
 const orb={position:{y:0},rotation:{}},orbH={scale:{setScalar(){}},material:{}};NOWG.visible=false; // r3: line + dot are drawn on the overlay canvas (fa4_labels) so roads never cover them
 
 // ======================= GENERIC DECOR (never on roads) =======================
+const forestSeeds=[];
+ const groveSite=(x,z)=>{
+  if(nearRoad(x,z)||nearScene(x,z,.75)||x<-70&&Math.abs(z-RVZ)<24||Math.abs(z)>57||O.some(o=>Math.hypot(x-o.X,z-o.Z)<15))return false;
+  hAt(x,z);return RIVF<.01&&LAKF<.01&&!PLZF&&RDN>2.65
+ };
+function woodlands(){
+ const random=rng(4137),group=new THREE.Group(),list=[],coords=[],colors=[],wind=[],shade=[],ink=[];
+ group.name='Woodlands';
+ const pine=['#315654','#38655b','#425c59','#4f7167'],leaf=['#708657','#778054','#99825d','#527c65','#66836c','#457062','#4a7262','#648069','#5a7850'];
+ const choose=a=>a[Math.floor(random()*a.length)],tau=2*Math.PI;
+ function tri(a,b,c,t,k){
+  for(const v of [a,b,c]){
+   coords.push(v[0],v[1],v[2]);colors.push(t.r*k*v[3],t.g*k*v[3],t.b*k*v[3]);wind.push(v[4])
+  }
+ }
+ function plant(x,z,H,fir,shrub){
+  const y=hMesh(x,z)-.13,pal=shrub?'#647348':fir?choose(pine):choose(leaf),t=new THREE.Color(pal).convertSRGBToLinear();
+  const phase=random()*tau;
+  const vertex=(u,v,w,k)=>[x+H*u,y+H*v,z+H*w,k,H*v*v];
+  const ring=(u,v,w,r,n,rot,k,rough)=>Array.from({length:n},(_,i)=>{
+   const a=i*tau/n+rot,b=r*(1+rough*(random()-.5));
+   return vertex(u+Math.cos(a)*b,v+(random()-.5)*r*rough,w+Math.sin(a)*b,k)
+  });
+  function band(a,b,col){
+   for(let i=0;i<a.length;i++){const j=(i+1)%a.length;tri(a[i],b[i],a[j],col,.84+.26*random());tri(b[i],b[j],a[j],col,.91+.23*random())}
+  }
+  function cap(a,p,col){for(let i=0;i<a.length;i++)tri(a[i],p,a[(i+1)%a.length],col,.83+.33*random())}
+  if(!shrub)band(ring(0,-.1,0,.046,5,0,.72,0),ring(.017,.74,0,.021,5,0,1,0),new THREE.Color('#7c6250').convertSRGBToLinear());
+  if(fir){
+   for(let i=0;i<4;i++){
+    const b=.19+i*.161,r=.252-.04*i;
+    const skirt=ring(0,b,0,r,8,phase+i*.6,.51+i*.19,.51);
+    const shoulder=ring(.015,b+.11,0,r*.64,8,phase+i*.6+.14,.86+i*.24,.31);
+    band(skirt,shoulder,t);cap(shoulder,vertex(.027,b+.36,-.01,1.54+i*.19),t)
+   }
+  }else{
+   for(let j=0;j<(shrub?1:4);j++){
+    const a=phase+j*2.09,r=shrub?.57:j===3?.246:.215,u=j===3||shrub?0:.18*Math.cos(a),w=j===3||shrub?0:.18*Math.sin(a),v=shrub?.4:j===3?.84:.55+.17*random();
+    const lower=ring(u,v-.12,w,r*.84,6,a,.55,.56),top=ring(u,v+.07,w,r,6,a+.32,1.05,.4);
+    band(lower,top,t);cap(top,vertex(u,v+r*1.18,w,1.76),t)
+   }
+  }
+  function foot(a,r){const X=x+Math.cos(a)*r*H,Z=z+Math.sin(a)*r*H;return [X,hMesh(X,Z)+.042,Z]}
+  for(let i=0;i<9;i++){
+   shade.push(...foot(0,0),...foot(tau*(i+1)/9,.69),...foot(tau*i/9,.69));
+   ink.push(.55,0,0)
+  }
+ }
+ for(const [x,z,q] of forestSeeds)list.push([x,z,1.78+q*1.6]);
+ const N=list.length;
+ for(let i=0;i<N;i++){
+  const [X,Z]=list[i],a=random()*tau;
+  for(let j=0;j<8;j++){
+   const s=a+j*2.4,r=1.18+.23*j,x=X+r*Math.cos(s),z=Z+.76*r*Math.sin(s);
+   if(list.some(([u,v])=>(u-x)**2+(v-z)**2<1.22)||!groveSite(x,z))continue;
+   list.push([x,z,1.05+random()*1.37])
+  }
+ }
+ for(const [x,z,h] of list){
+  plant(x,z,h,random()<.42+.53*g1n(x*.12,z*.12),false);
+  if(random()<.54){const u=x+.68,v=z+.54;if(groveSite(u,v))plant(u,v,.38+.41*random(),false,true)}
+ }
+ const attr=(g,key,a,n)=>g.setAttribute(key,new THREE.Float32BufferAttribute(a,n));
+ const g=new THREE.BufferGeometry();attr(g,'position',coords,3);attr(g,'color',colors,3);attr(g,'bend',wind,1);g.computeVertexNormals();
+ const mat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
+ mat.onBeforeCompile=sh=>{
+  sh.uniforms.gust=TU.uT;
+  sh.vertexShader='attribute float bend;uniform float gust;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.x+=bend*.024*sin(gust*1.45+position.z*.56+position.x*.34);')
+ };
+ if(!RMOT)mat.onBeforeCompile=()=>{};
+ const crown=new THREE.Mesh(g,mat);group.add(crown);
+ const ground=new THREE.BufferGeometry();attr(ground,'position',shade,3);attr(ground,'falloff',ink,1);
+ group.add(new THREE.Mesh(ground,new THREE.ShaderMaterial({transparent:true,depthWrite:false,vertexShader:'attribute float falloff;varying float f;void main(){f=falloff;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying float f;void main(){gl_FragColor=vec4(.012,.023,.028,f);}' })));
+ group.userData.count=list.length;group.userData.sites=list;
+ return group
+}
 {const r=rng(99);const cs=['#d9d4f2','#c4bbee','#eceaf7','#b3a6e6'];
  for(let Z=-125;Z<110;Z+=2.2)for(let X=-140;X<140;X+=2.2){const jx=X+(r()-.5)*2,jz=Z+(r()-.5)*2;const q=r(),q2=r();if(nearScene(jx,jz,.5))continue;
   hAt(jx,jz);if(RIVF>.06||LAKF>.01||PLZF>0)continue;if(MW>.4&&jx<-AXX&&Math.abs(jz-RVZ)<24&&q2<.85)continue;if(MS>.4&&(jx-CRX)**2+(jz-CRZ)**2<200)continue;
   if(nearRoad(jx,jz))continue;if(Math.max(Math.abs(jx)*RIMK[0],Math.abs(jz)*RIMK[1])>68||q2>.55)continue; // v4.2: no decor on the (fading) rim; ~half density (dark specks read as noise at night)
   const x=jx/100+.5+.06*Math.sin(jz*.05),ex=sm(.3,.72,x),ad=Math.max(Math.abs(jx)*RIMK[0],Math.abs(jz)*RIMK[1]),far=ad>56?1.5:1;
   const fo=sm(-.2,.7,Math.sin(jx*.07+1)*Math.cos(jz*.06-2)+.35*Math.sin(jx*.19+jz*.13));
-  if(q<(1-ex)*.44*far*fo)tree(jx,jz,.7+q2*.85,GREENS[(q2*7*7|0)%7],q2);
+  if(q<(1-ex)*.44*far*fo){if(groveSite(jx,jz))forestSeeds.push([jx,jz,q2]);else tree(jx,jz,.7+q2*.85,GREENS[(q2*7*7|0)%7],q2);}
   else if(q<(1-ex)*.56*far*fo+.01)bush(jx,jz,.6+q2*.6,GREENS[(q2*31|0)%7]);
   else if(q>1-ex*.2*far*fo)crystal(jx,jz,.7+q2*1.1,cs[(q2*4*7|0)%4],q2);
   else if(q2>.965||(ad>58&&q2>.9))rock(jx,jz,.5+q*1.4,ex<.5?['#b9ab95','#a99a85','#c8bba6'][(q*3)|0]:['#a8a4c6','#9894b8','#bdb9da'][(q*3)|0],q);}
@@ -4258,7 +4334,7 @@ function drawTLV42(){const r=tlc.getBoundingClientRect();if(!r.width)return;tlc.
   g.fillStyle='#fff';g.font='700 11px "FA Mono",system-ui,sans-serif';const rs=' '+rstr(rangeOf(v,'road',R.id))+' ≈'+v.toFixed(0);g.fillText(rs,lx+15+tw,y+1);const tw2=g.measureText(rs).width;
   const fk=Object.entries(FORKS[LCUR][R.id]).sort((a,b)=>b[1]-a[1]).slice(0,2);g.font='10.5px "FA Mono",system-ui,sans-serif';g.fillStyle='rgba(235,240,248,.85)';g.fillText(' → '+fk.map(([k,f])=>`${byId[k].n} ${(v*f).toFixed(0)}`).join(' · '),lx+15+tw+tw2,y+1);});
  document.getElementById('week').innerHTML=`<b>${WKL(isoW(day))}</b> · week of ${fmt(day-(day%7))}`;tlc._x0=x0;tlc._cw=cw;}
-function apply(){curP=pulls(day,LCUR);LANIM=null;if(!TER_BUILT){TER_BUILT=1;setValleys(pulls(day,'pooled').p);O.forEach(o=>o.gy=hAt(o.X,o.Z));rebuildTerrain();O.forEach(o=>o.gy=hMesh(o.X,o.Z));placeProps();g1Build();mountWesternValley();mountInlets();SC.add(highlands());}else if(!(window.RPL&&RPL.on))setRoadWidths(curP);updPlaqueText();updateHUD();drawTL();if(sel)select(sel);else if(selR)openRoad(selR);if(LOD.grp)lodRefresh();kick();}
+function apply(){curP=pulls(day,LCUR);LANIM=null;if(!TER_BUILT){TER_BUILT=1;setValleys(pulls(day,'pooled').p);O.forEach(o=>o.gy=hAt(o.X,o.Z));rebuildTerrain();O.forEach(o=>o.gy=hMesh(o.X,o.Z));placeProps();g1Build();mountWesternValley();mountInlets();SC.add(highlands(),woodlands());}else if(!(window.RPL&&RPL.on))setRoadWidths(curP);updPlaqueText();updateHUD();drawTL();if(sel)select(sel);else if(selR)openRoad(selR);if(LOD.grp)lodRefresh();kick();}
 function setDay(d){d=Math.max(0,Math.min(NDAYS,Math.round(d)));d=Math.min(NDAYS,d-(d%7)+(d===NDAYS?d%7:0));if(d===day)return;const d0=day;day=d;if(window.RPL)RPL.pre(d0,d);apply();if(window.RPL)RPL.step(d0,d);if(window.NOWM&&NOWM.ok)NOWM.step();}
 let tdrag=false;
 tlc.addEventListener('pointerdown',e=>{const G=TLS&&TLS.geo,inLeg=!!(G&&e.clientX-tlc.getBoundingClientRect().left>G.cw+6);if(!inLeg){tdrag=true;stop();scrub(e);} /* r4: a press on the stack legend never moves the week cursor */if(TLS&&e.pointerType!=='mouse'){tlsHov(e);clearTimeout(TLS.tt);TLS.tt=setTimeout(()=>{hideTip();tlsOff();},5000);}}); /* r3 stack: tap = week tooltip + band highlight (auto-hides after 5 s) */addEventListener('pointerup',()=>tdrag=false);
