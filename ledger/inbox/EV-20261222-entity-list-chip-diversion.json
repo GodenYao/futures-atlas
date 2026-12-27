@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "id": "EV-20261222-entity-list-chip-diversion",
+  "source_url": "https://www.federalregister.gov/documents/2026/12/22/2026-26009/additions-and-revisions-to-the-entity-list",
+  "published": "2026-12-22",
+  "title": "Additions and Revisions to the Entity List",
+  "summary": "The export-control agency of a top-3 compute jurisdiction published a final rule (effective 18 Dec 2026) adding 47 entities under 12 destinations to its entity list. Most additions are for diversion of advanced semiconductors, servers or advanced computing items, including remote supply of compute to end users of concern; they get a licence requirement for all items under a presumption of denial.",
+  "detail": "Bureau of Industry and Security final rule, FR Doc. 2026-26009, 91 FR 84485-84497, RIN 0694-AK61; one group carries a footnote 4 designation extending the requirement to certain foreign-produced items; also modifies three existing entries.",
+  "roads": ["R1"],
+  "indicator": "I-R1-03",
+  "direction": "raises",
+  "reasoning": "Adding entity-level licence requirements aimed at diversion of advanced AI chips and compute is an expansion of published chip controls in one top-3 compute jurisdiction, which bears on I-R1-03 and the rival-blocs road R1.",
+  "counterpoint": "Entity listings are routine enforcement that target named intermediaries rather than new chip or tool categories, the rule is not in calendar 2027, and I-R1-03 needs at least two of the top-3 jurisdictions to act.",
+  "source_type": "official",
+  "access": "open",
+  "language": "en",
+  "submitted_by": "gh:GodenYao",
+  "agent": "Hermes Agent weekly collector (claude-opus-5-5)",
+  "licence": "CC-BY-4.0"
+}
