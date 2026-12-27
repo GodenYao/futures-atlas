@@ -1618,14 +1618,45 @@ const TRV={visible:false};
 const R1Q=.54; // R1 lane split q = P(narrow control | R1), illustrative
 // rivers + lakes
 // G1 r3 (C2): water ribbon = the deep channel inside the terrain-painted shallows. Width follows the painted half-width R.wv (pools and
-// narrows, resampled onto the ribbon points) and tapers to a thread at the rim-side spring; darker, bluer core with vertex-alpha edges that
-// fade into the shallows (no hard pale line at world zoom). Shimmer: one slow travelling swell in the emissive term (~0.2 Hz), off under reduced motion.
-const WCOL='#101A44',WEMI='#050A20';
-function waterMat(){const m=new THREE.MeshLambertMaterial({color:WCOL,emissive:WEMI,vertexColors:true,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
- m.onBeforeCompile=sh=>{sh.uniforms.uT=TU.uT;sh.uniforms.uRM={value:RMOT}; /* RMOT = 0 under reduced motion */
-  sh.vertexShader='varying float vWs;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvWs=uv.x;');
-  sh.fragmentShader='uniform float uT,uRM;varying float vWs;\n'+sh.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(.006,.010,.024)*(.5+.5*sin(vWs*.55-uT*1.25*uRM))*vColor.r;');};
- m.customProgramCacheKey=()=>'fa_water';return m;}
+// narrows, resampled onto the ribbon points) and tapers to a thread at the rim-side spring; the shader softens the edges and freezes under reduced motion.
+const waterCode=`float wrHash(vec2 p){
+ vec3 a=fract(p.xyx*vec3(.1031,.11369,.13787));a+=dot(a,a.yzx+19.19);return fract((a.x+a.y)*a.z);
+}
+float wrNoise(vec2 p){
+ vec2 i=floor(p),u=fract(p);u=u*u*(3.-2.*u);
+ return mix(mix(wrHash(i),wrHash(i+vec2(1,0)),u.x),mix(wrHash(i+vec2(0,1)),wrHash(i+1.),u.x),u.y);
+}
+vec4 surface(vec3 p,vec2 uv,float lake,float time){
+ vec2 q=p.xz;
+ float east=smoothstep(-20.,20.,q.x);
+ float along=uv.x-.69*time;
+ float v=uv.y-.5;
+ float sweep=wrNoise(vec2(along*.76,v*4.1));
+ float shoal=mix(abs(v)*2.,length(uv-.5)*2.,lake);
+ float bank=wrNoise(q*1.76);
+ float edge=shoal+.18*(bank-.5);
+ float pool=wrNoise(.53*q+1.4*bank);
+ float shelf=smoothstep(.34,1.,edge+.25*(pool-.5));
+ vec3 deep=mix(vec3(.042,.119,.234),vec3(.084,.097,.236),east);
+ vec3 jade=mix(vec3(.137,.403,.442),vec3(.236,.314,.494),east);
+ vec3 color=mix(deep,jade,.12+.66*shelf+.29*pool);
+ float riffle=wrNoise(q*vec2(1.36,10.)+vec2(.22*time,bank*2.4-.72*time));
+ float swash=wrNoise(q*vec2(2.7,21.)+vec2(-time*.18,1.4*time));
+ float light=wrNoise(vec2(q.x*.76+q.y*.24,q.y*.16)+vec2(.12*time,1.));
+ float shine=smoothstep(.55,.86,.67*riffle+.33*swash);
+ float aa=1.-smoothstep(.06,.31,length(fwidth(q)));
+ color+=vec3(.57,.79,.89)*shine*(.09+.47*smoothstep(.3,.82,light))*aa;
+ float lace=1.-smoothstep(.008,.06,abs(edge-.836+.09*riffle));
+ float stream=smoothstep(.52,.88,sweep)*smoothstep(.31,.5,wrNoise(vec2(along*.56,v*23.)));
+ color+=vec3(.31,.52,.54)*(.46*lace*bank+.33*stream*(1.-lake))*aa;
+ return vec4(color,mix(1.-smoothstep(.52,1.,edge),1.,lake));
+}
+`;
+const waterVertex='varying vec3 wp;varying vec2 coord;void main(){wp=position;coord=uv;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}';
+function waterMat(lake=0){
+  const m=new THREE.ShaderMaterial({uniforms:{clock:TU.uT,still:{value:RMOT},lake:{value:lake}},vertexShader:waterVertex,transparent:!lake,depthWrite:!!lake,side:THREE.DoubleSide,fragmentShader:'varying vec3 wp;varying vec2 coord;uniform float clock,still,lake;'+waterCode+'void main(){vec4 c=surface(wp,coord,lake,clock*still);gl_FragColor=vec4(pow(c.rgb,vec3(2.2)),c.a);\n#include <encodings_fragment>\n}'});
+  m.forceSinglePass=true;return m;
+}
 const WRIB=[];for(const R of RIVERS){const pts=[],wq=[];const F=R.full||R.pts,WV=R.wv||null;let f0=0;if(WV){let bd=1e9;for(let i=0;i<F.length;i++){const d=(F[i][0]-R.pts[0][0])**2+(F[i][1]-R.pts[0][1])**2;if(d<bd){bd=d;f0=i;}}}
  const wvAt=i=>WV?WV[Math.min(WV.length-1,f0+i)]:1.6;
  for(let i=0;i<R.pts.length-1;i++){const[a0,a1]=R.pts[i],[b0,b1]=R.pts[i+1];const L=Math.hypot(b0-a0,b1-a1),N=Math.ceil(L/.8);for(let k=0;k<N;k++){const u=k/N;pts.push([a0+(b0-a0)*u+Math.sin((a1+(b1-a1)*u)*.35)*.6,a1+(b1-a1)*u]);wq.push(wvAt(i)*(1-u)+wvAt(i+1)*u);}}pts.push(R.pts[R.pts.length-1]);wq.push(wvAt(R.pts.length-1));
@@ -1633,11 +1664,57 @@ const WRIB=[];for(const R of RIVERS){const pts=[],wq=[];const F=R.full||R.pts,WV
  const ad0=g1ad(pts[0][0],pts[0][1]),ad1=g1ad(pts[n-1][0],pts[n-1][1]);const mw=wq.reduce((s,v)=>s+v,0)/n;
  const fw=cm.map((c,i)=>{let f=clamp(.45+.6*wq[i]/mw,.55,1.6);if(ad0>ad1)f*=.25+.75*sm(0,9,c);else f*=.25+.75*sm(T,T-9,c);return f;}); // spring end (rim side) tapers over ~9 u
  const m=waterMat(),rb=ribbon(pts,m,.16);rb.prof=u=>{const c=u*T;let lo=0,hi=n-1;while(hi-lo>1){const md=(lo+hi)>>1;if(cm[md]<=c)lo=md;else hi=md;}const t=(c-cm[lo])/((cm[hi]-cm[lo])||1);return fw[lo]+(fw[hi]-fw[lo])*t;};
- {const K=6,col=new Float32Array(n*(K+1)*4);for(let i=0;i<n;i++)for(let k=0;k<=K;k++){const x=Math.abs(k/K-.5)*2,j=(i*(K+1)+k)*4,cv=.82+.18*x;col[j]=col[j+1]=col[j+2]=cv;col[j+3]=.94*(1-sm(.42,1,x));}
-  rb.m.geometry.setAttribute('color',new THREE.BufferAttribute(col,4));}
  WRIB.push([rb,R.w*1.55*1.25]);}
-for(const L of LAKES){const w=dyn(new THREE.Mesh(new THREE.CircleGeometry(L.R*1.02,40),new THREE.MeshLambertMaterial({color:WCOL,emissive:WEMI,transparent:true,opacity:.96})),L.X,L.Z,0);w.rotation.x=-Math.PI/2;w.receiveShadow=true;w.userData.fixY=L.LV-.32;
- /* G1 r3 (C2): lake rim ring removed (read as a terraced concentric edge at world zoom); the painted shore carries the edge */}
+function mountInlets(){
+ const root=new THREE.Group(),rand=rng(2627);
+ root.name='Inlets';SC.add(root);
+ const pos=[],col=[],stone=new THREE.DodecahedronGeometry(1,0),tree=new THREE.ConeGeometry(1,1,7).toNonIndexed();
+ function add(g,x,y,z,w,h,d,hex){
+  const p=g.attributes.position,c=new THREE.Color(hex).convertSRGBToLinear(),a=rand()*6.28,co=Math.cos(a),si=Math.sin(a);
+  for(let i=0;i<p.count;i++){
+   const X=p.getX(i)*w,Z=p.getZ(i)*d;
+   pos.push(x+X*co-Z*si,y+p.getY(i)*h,z+Z*co+X*si);col.push(c.r,c.g,c.b)
+  }
+ }
+ function grove(x,z,lake){
+  if(nearRoad(x,z)||O.some(o=>Math.hypot(x-o.X,z-o.Z)<13.6))return;
+  const y=hMesh(x,z);if(lake&&y<-.11)return;
+  const r=.1+rand()**2*.39;
+  add(stone,x,y+.03,z,r,r*(.48+rand()*.61),r*.77,['#67657a','#525568','#87807d','#595967'][rand()*4|0]);
+  if(rand()<.33){
+   const H=.56+rand()*1.29;
+   for(let j=0;j<3;j++)add(tree,x,y+H*(.29+j*.215),z,H*(.265-.048*j),H*.57,H*(.24-.04*j),['#365453','#436563','#607b70'][j])
+  }else if(rand()<.57)add(stone,x+.1,y+r*.44,z,r*.81,r*.61,r*.74,'#506052')
+ }
+ for(const L of LAKES){
+  const g=new THREE.CircleGeometry(1,128),p=g.attributes.position;
+  for(let i=0;i<p.count;i++){
+   let x=p.getX(i),z=-p.getY(i),a=Math.atan2(z,x),r=L.R*L.sh(a)*1.077;
+   p.setXYZ(i,L.X+x*r,L.LV-.32,L.Z+z*r);
+   if(i&&Math.sin(a*5+L.X)+.5*Math.sin(a*11)>.18)for(let k=0;k<3;k++){
+    const R=r*(.82+rand()*.47);grove(L.X+x*R,L.Z+z*R,true)
+   }
+  }
+  g.computeBoundingSphere();
+  const mesh=new THREE.Mesh(g,waterMat(1));mesh.name="Lake";root.add(mesh);
+ }
+ for(const [rb] of WRIB){
+  // Follow the exact rendered river width at each sampled cross-section.
+  const p=rb.m.geometry.attributes.position;
+  for(let i=1;i<rb.pts.length-1;i++){
+   for(let side of [0,6]){
+    const m=i*7+3,b=i*7+side;
+    if(Math.sin(rb.cum[i]*.55+side*.53)+.45*Math.sin(i*.77)<.21)continue;
+    for(let j=0;j<3;j++){
+     const f=.82+rand()*1.21,x=p.getX(m)+(p.getX(b)-p.getX(m))*f,z=p.getZ(m)+(p.getZ(b)-p.getZ(m))*f;
+     if(!LAKES.some(l=>Math.hypot(x-l.X,z-l.Z)<l.R*.98))grove(x,z,false)
+    }
+   }
+  }
+ }
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();
+ const margin=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true}));margin.name='Bank';root.add(margin);
+}
 
 // ======================= THE NOW CROSSROADS: the focal point (big plaza, light pillar, ground ripples) =======================
 // v4.3 r3 OWNER O5: Now = floating text 'NOW · week' (DOM label NOWL) + a thin vertical drop line to one small ground dot. No plaza discs, rings, pills or orb.
@@ -4125,7 +4202,7 @@ function drawTLV42(){const r=tlc.getBoundingClientRect();if(!r.width)return;tlc.
   g.fillStyle='#fff';g.font='700 11px "FA Mono",system-ui,sans-serif';const rs=' '+rstr(rangeOf(v,'road',R.id))+' ≈'+v.toFixed(0);g.fillText(rs,lx+15+tw,y+1);const tw2=g.measureText(rs).width;
   const fk=Object.entries(FORKS[LCUR][R.id]).sort((a,b)=>b[1]-a[1]).slice(0,2);g.font='10.5px "FA Mono",system-ui,sans-serif';g.fillStyle='rgba(235,240,248,.85)';g.fillText(' → '+fk.map(([k,f])=>`${byId[k].n} ${(v*f).toFixed(0)}`).join(' · '),lx+15+tw+tw2,y+1);});
  document.getElementById('week').innerHTML=`<b>${WKL(isoW(day))}</b> · week of ${fmt(day-(day%7))}`;tlc._x0=x0;tlc._cw=cw;}
-function apply(){curP=pulls(day,LCUR);LANIM=null;if(!TER_BUILT){TER_BUILT=1;setValleys(pulls(day,'pooled').p);O.forEach(o=>o.gy=hAt(o.X,o.Z));rebuildTerrain();O.forEach(o=>o.gy=hMesh(o.X,o.Z));placeProps();g1Build();mountWesternValley();}else if(!(window.RPL&&RPL.on))setRoadWidths(curP);updPlaqueText();updateHUD();drawTL();if(sel)select(sel);else if(selR)openRoad(selR);if(LOD.grp)lodRefresh();kick();}
+function apply(){curP=pulls(day,LCUR);LANIM=null;if(!TER_BUILT){TER_BUILT=1;setValleys(pulls(day,'pooled').p);O.forEach(o=>o.gy=hAt(o.X,o.Z));rebuildTerrain();O.forEach(o=>o.gy=hMesh(o.X,o.Z));placeProps();g1Build();mountWesternValley();mountInlets();}else if(!(window.RPL&&RPL.on))setRoadWidths(curP);updPlaqueText();updateHUD();drawTL();if(sel)select(sel);else if(selR)openRoad(selR);if(LOD.grp)lodRefresh();kick();}
 function setDay(d){d=Math.max(0,Math.min(NDAYS,Math.round(d)));d=Math.min(NDAYS,d-(d%7)+(d===NDAYS?d%7:0));if(d===day)return;const d0=day;day=d;if(window.RPL)RPL.pre(d0,d);apply();if(window.RPL)RPL.step(d0,d);if(window.NOWM&&NOWM.ok)NOWM.step();}
 let tdrag=false;
 tlc.addEventListener('pointerdown',e=>{const G=TLS&&TLS.geo,inLeg=!!(G&&e.clientX-tlc.getBoundingClientRect().left>G.cw+6);if(!inLeg){tdrag=true;stop();scrub(e);} /* r4: a press on the stack legend never moves the week cursor */if(TLS&&e.pointerType!=='mouse'){tlsHov(e);clearTimeout(TLS.tt);TLS.tt=setTimeout(()=>{hideTip();tlsOff();},5000);}}); /* r3 stack: tap = week tooltip + band highlight (auto-hides after 5 s) */addEventListener('pointerup',()=>tdrag=false);
