@@ -15,6 +15,8 @@ Submitting works best on a computer. On a phone you can browse the map and share
 | 4. Visions | A video that shows what one ending could look like; votes | A reply in that ending's [Visions discussion](https://github.com/GodenYao/futures-atlas/discussions/categories/visions) ([docs/VISIONS.md](docs/VISIONS.md)) |
 | Other | Code fixes; propose a new ending (rare) | Pull request / Discussions (see below) |
 
+Want to help without writing JSON? [Check one claim in an open evidence PR](#community-pilot).
+
 ## 1. Evidence by pull request
 
 Most contributors use an AI agent: point it at [AGENTS.md](AGENTS.md) and review what it
@@ -105,6 +107,63 @@ statement** and is logged in [`ledger/adjudications.md`](ledger/adjudications.md
 agent that drafts verdicts; the maintainer makes every merge decision. This is disclosed on the
 site. Review opens to a wider pool as contributors join. Credit is by GitHub handle
 (reputation only — no money, tokens or credits).
+
+### Community pilot
+
+**Can a second reader catch something that improves the ledger, and will they come back?**
+For four weekly build cycles, try one small part of
+[DAO Protopia §7](https://github.com/GodenYao/dao-protopia/blob/main/SPEC.en.md).
+Anyone can join, skip a week or leave. All existing contribution paths remain open.
+
+**Start with one source check.** Find an [open evidence PR](https://github.com/GodenYao/futures-atlas/pulls)
+by someone else. Read the linked source and compare one claim with its date, scope or wording.
+If no PR is open, check a published item and use [Corrections](#4-corrections) for a specific error.
+There is no need to file an issue just to record participation.
+
+Leave a signed comment using your GitHub account. Disclose any involvement in the work.
+Quote only what you need and link to the relevant page, table or paragraph.
+
+> **Claim checked** — The summary says the rule took effect in May.
+>
+> **Source** — [link and section] gives May as the announcement date and July as the effective date.
+>
+> **Suggested change** — Say “announced in May” and keep the two dates distinct.
+
+This is a fictional example. A check that confirms a disputed reading is useful too.
+Explain what the source resolves. If you cannot access it, say so.
+
+**Close the loop.** The author can revise the PR or explain their reading. The maintainer
+records what changed or why the original stands in the usual verdict. A peer check is advice.
+The maintainer retains sole authority over reviewer fields, acceptance and merges.
+No minimum number of comments applies. The seven-day maximum and weekly build rules still apply.
+After merge, challenge a factual decision through [Corrections](#4-corrections).
+
+**Recognize useful work.** The pilot starts when the maintainer opens one tracking issue
+titled *Community pilot — four weekly builds* and lists the four Monday dates. Each week,
+the maintainer adds a short entry for each resolved check. Use the PR or correction thread
+as the public record. Ask before listing a handle in the recap.
+
+| Work link | Contributor and role (optional) | What would have been different without this work? | Decision and reason |
+|---|---|---|---|
+| Link to comment | @handle, source checker | Readers could have confused announcement with enforcement. | Author clarified the summary against the source. |
+
+Credit finding evidence, checking it and fixing mistakes separately. Roles describe work
+on that item and confer no standing privileges. Keep existing ledger attribution intact.
+Request a correction or removal of recap attribution in the tracking issue. The maintainer
+responds there with reasons. No points, payments, rankings or votes affect the map.
+
+**Give contributors one decision.** At each weekly recap, participants can nominate a
+specific question for the next group check. The people volunteering to do that check
+choose the question together and record why. If they disagree, they may pursue separate
+checks. Nobody can require another person to take an assignment.
+
+**Stop and review.** After the fourth cycle the pilot expires. In the issue, report how many
+eligible threads were open, how many received independent checks, which decisions changed
+or became clearer, how many participants returned in a later week and the maintainer’s
+extra minutes per week. If no work was available, record that separately from no volunteers.
+Invite signed feedback on what helped and what to drop. Propose renewal by PR only if
+at least one check demonstrably helped, a participant returned and the workload was
+sustainable. Otherwise close the issue with lessons and leave normal contributions open.
 
 ## 3. Neutrality rules
 
